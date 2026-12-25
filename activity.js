@@ -47,10 +47,24 @@ function pads(){
 function reset(){
  usedInputs.clear()
  beat=60/96; limit=48*beat;notes=[]
- function add(b,l,len=0){notes.push({at:b*beat,l,len:len*beat,state:0})}
- for(let i=0;i<16;i++){add(i,[0,1,0,1,1,0,1,0][i%8]);}
- for(let i=16;i<32;i+=4){let l=(i/4)%2;add(i,l,1.55);add(i+2,1-l);add(i+3,l)}
- for(let i=32;i<48;i++)add(i,[1,0,1,1,0,1,0,0][i%8])
+ function add(b,l,kind='tap',duration=0){
+   const at=b*beat, len=duration?duration*beat:kind==='tap' ? .16 : .13
+   const n={at,l,kind,len,end:at+len,state:0,long:duration>0}
+   notes.push(n)
+   return n
+ }
+ for(let i=0;i<16;i++)add(i,[0,1,0,1,1,0,1,0][i%8])
+ for(let i=16;i<32;i+=4){
+   const l=(i/4)%2
+   add(i,l,'hold',1.5);add(i+2,1-l);add(i+3,l)
+ }
+ // Each final phrase has a handoff and two distinct strokes on the same lane.
+ for(let i=32;i<48;i+=4){
+   const l=(i/4)%2
+   const previous=add(i,l,'out',1.5)
+   add(i+1.5,1-l,'in',.65).previous=previous
+   add(i+2.65,l,'first');add(i+3.3,l,'second')
+ }
  points=combo=maxCombo=count=total=0;judges=[0,0,0];fx=[];sparks=[];lastBeat=-5;t=-.52*beat;update()
 }
 function update(){
@@ -80,20 +94,48 @@ window.onblur=()=>{pause();keys=[0,0];touch.clear();taps.clear()}
 window.onkeyup=e=>{if(['KeyA','ArrowLeft'].includes(e.code))keys[0]=0;if(['KeyD','ArrowRight'].includes(e.code))keys[1]=0}
 c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);touch.set(e.pointerId,{lane:+(e.offsetX>c.clientWidth/2),source:e.pointerType==='mouse'?'Ratón':e.pointerType==='pen'?'Lápiz':'Táctil'});taps.add(touch.get(e.pointerId))}
 c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>touch.delete(e.pointerId)
-function judge(n,r){
- n.result=r;n.state=2;count++;judges[r]++;total+=[100,65,0][r];combo=r===2?0:combo+1;maxCombo=Math.max(combo,maxCombo);points+=r===2?0:(r?65:100)+Math.min(combo,30)*2
- flash(n.l,['PERFECTO','BIEN','FALLO'][r],r);update()
+const windowIn=.18
+function quality(error,perfect,limit){
+ return clamp((limit-Math.abs(error))/(limit-perfect))
+}
+function judge(n,reason=''){
+ const {entry=0,control=0,release=0}=n
+ const grade=Math.round(n.long?30*entry+40*control+30*release:60*entry+40*release)
+ const r=(reason||grade<55)?2:grade>=95?0:1
+ n.result=r;n.state=2;count++;judges[r]++;total+=grade
+ combo=r===2?0:combo+1;maxCombo=Math.max(combo,maxCombo)
+ points+=grade+Math.min(combo,30)*2
+ flash(n.l,reason||['PERFECTO','BIEN','FALLO'][r],r);update()
+}
+function releaseNote(n,timeout){
+ const delta=t-n.end
+ const windowOut=n.long ? .18 : .16
+ // Allow short taps on digital devices. Long notes require continuous overlap.
+ const held=Math.max(0,Math.min(t,n.end)-Math.max(n.start,n.at))
+ n.control=n.long?clamp(held/Math.max(.1,n.len-.075)):1
+ n.release=timeout?0:quality(n.long?delta:Math.max(0,delta),n.long ? .065 : .085,windowOut)
+ n.lifted=timeout?null:t
+ if(n.previous&&(!n.previous.release||n.previous.lifted==null||Math.abs(n.start-n.previous.lifted)>.18)){
+   n.control=0
+   judge(n,'SIN CAMBIO')
+ }else judge(n,n.release===0?(delta<0?'MUY PRONTO':'MUY TARDE'):'')
 }
 function flash(l,msg,r){fx[l]={msg,r,at:t};if(r!==2)for(let i=0;i<14;i++)sparks.push({l,at:t,x:Math.random()*160-80,dx:Math.random()*140-70,dy:Math.random()*260+50})}
 function play(edge){
  let b=Math.floor(t/beat);if(b>lastBeat){tick(b%4===0);lastBeat=b}
- let win=[.18,.15,.105][level.selectedIndex]
- for(let n of notes){
- if(n.state===2)continue
- if(n.state===1){if(t>=n.at+n.len-.065)judge(n,n.grade);else if(!down[n.l])judge(n,2);continue}
- let d=t-n.at
- if(d>win)judge(n,2)
- else if(edge[n.l]&&Math.abs(d)<=win){edge[n.l]=false;n.grade=+(Math.abs(d)>win*.47);if(n.len){n.state=1;flash(n.l,'MANTÉN',0)}else judge(n,n.grade)}
+ for(const n of notes){
+   if(n.state===2)continue
+   if(n.state===1){
+     if(!down[n.l])releaseNote(n,false)
+     else if(t>n.end+(n.long ? .18 : .16))releaseNote(n,true)
+     continue
+   }
+   const d=t-n.at
+   if(d>windowIn)judge(n,'SIN PISAR')
+   else if(edge[n.l]&&Math.abs(d)<=windowIn){
+     edge[n.l]=false;n.start=t;n.state=1
+     n.entry=quality(d,.065,windowIn)
+   }
  }
  for(let l=0;l<2;l++)if(edge[l]&&t>=0&&t<limit-.35*beat){combo=0;flash(l,'FUERA',2);update()}
  if(t>=limit){
@@ -104,15 +146,21 @@ function play(edge){
 function results(record){
  const input=[...usedInputs].join(' + ')||'Sin pulsaciones'
  const accuracy=$('acc').textContent
+ const breakdown=['entry','control','release'].map(k=>{
+   const group=k==='control'?notes.filter(n=>n.long):notes
+   return Math.round(100*group.reduce((sum,n)=>sum+(n[k]||0),0)/group.length)
+ })
+ const detail='Entrada '+breakdown[0]+'% · Control '+breakdown[1]+'% · Salida '+breakdown[2]+'%'
  const marks=notes.map(n=>n.result)
  const grid=Array.from({length:4},(_,i)=>marks.slice(i*11,i*11+11).map(r=>['🟩','🟨','⬛'][r]).join('')).join('\n')
- const message='🏁 **Pedal Rush · '+points+' pts**\n'+accuracy+' de precisión · Combo máximo ×'+maxCombo+'\nInput · '+input+'\n'+grid+'\n🟩 '+judges[0]+' perfectas · 🟨 '+judges[1]+' bien · ⬛ '+judges[2]+' fallos'
+ const message='🏁 **Pedal Rush · '+points+' pts**\n'+accuracy+' de precisión · Combo máximo ×'+maxCombo+'\n'+detail+'\nInput · '+input+'\n'+grid+'\n🟩 '+judges[0]+' perfectas · 🟨 '+judges[1]+' bien · ⬛ '+judges[2]+(judges[2]===1?' fallo':' fallos')
  show(`<small class="hot">${record?'Nuevo récord':'Resultados'}</small>
  <h2>${points} PTS</h2>
  <p style="margin:10px 0">Precisión ${accuracy} · Combo máximo ×${maxCombo}</p>
+ <div id="timing" style="font-size:13px;margin:6px 0 10px">${detail}</div>
  <div class="hot" id="inputResult">Input · ${input}</div>
  <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(11,1fr);gap:4px;margin:14px 0">${marks.map(r=>'<div style="height:14px;border-radius:3px;background:'+['#c2ff39','#ffce46','#40444c'][r]+'"></div>').join('')}</div>
- <div class="row" style="font-size:13px"><b class="hot">${judges[0]} perfectas</b><b style="color:#ffce46">${judges[1]} bien</b><b style="color:#b4bac4">${judges[2]} fallos</b></div>
+ <div class="row" style="font-size:13px"><b class="hot">${judges[0]} perfectas</b><b style="color:#ffce46">${judges[1]} bien</b><b style="color:#b4bac4">${judges[2]} ${judges[2]===1?'fallo':'fallos'}</b></div>
  <p id="sync" style="font-size:13px;margin:12px 0 0"></p>
  <button class="full primary" id="share">${sdk?'COMPARTIR EN DISCORD':'COMPARTIR RESULTADO'}</button>
  <div id="feedback" role="status" style="font-size:14px;margin-top:8px"></div>
@@ -196,7 +244,7 @@ function label(s,x,y,size,color,weight='bold'){ctx.font=weight+' '+size+'px Aria
 function pedal(x,y,l){
  let v=values[l],w=l?54:92,h=l?100:75
  ctx.save();ctx.translate(x,y+v*9);ctx.scale(1,1-v*.19)
- rect(-14,-63,28,90,4,'#363940')
+ rect(-14,-51,28,80,4,'#363940')
  rect(-w/2-3,-h/2-3,w+6,h+12,11,'#090a0d')
  let g=ctx.createLinearGradient(-w/2,-h/2,w/2,h/2)
  g.addColorStop(0,'#fff');g.addColorStop(.35,'#9b9fa6');g.addColorStop(.6,'#d7dbe0');g.addColorStop(1,'#646771')
@@ -212,7 +260,7 @@ function draw(){
  let s=Math.min(w/440,h/670),H=h/s,Y=H-191,top=74,speed=(Y-top)/([3.8,4.2,4.7][level.selectedIndex]*beat)
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c.width,c.height);ctx.setTransform(s*d,0,0,s*d,(w-440*s)*d/2,0)
  let phase=t<0?0:Math.min(2,Math.floor(t/(beat*16)))
- label(['01   /   CALENTAMIENTO','02   /   NOTAS LARGAS','03   /   CAMBIOS RÁPIDOS'][phase],136,29,15,lime)
+ label(['01   /   TOCA Y SUELTA','02   /   MANTÉN Y SUELTA','03   /   CAMBIA + DOBLE'][phase],136,29,15,lime)
  label(Math.ceil(limit-Math.max(0,t))+' s',385,29,16,white)
  rect(12,49,416,4,2,'#363a40');rect(12,49,416*clamp(t/limit),4,2,lime)
  for(let l=0;l<2;l++){
@@ -222,24 +270,44 @@ function draw(){
  for(let j=Math.floor(t/beat);j<t/beat+6;j++){let y=Y-(j*beat-t)*speed;rect(x-100,y,200,1,0,j%4===0?'#ffffff30':'#ffffff13')}
  if(down[l]){let g=ctx.createLinearGradient(x,Y-170,x,Y);g.addColorStop(0,col+'00');g.addColorStop(1,col+'55');rect(x-100,Y-170,200,200,0,g)}
  rect(x-90,Y-24,180,48,9,down[l]?col+'77':'#08090c');rect(x-90,Y-24,180,48,9,col,true)
- label(l?'D':'A',x,Y,21,col)
- for(let n of notes){
- if(n.l!==l||n.state===2)continue
- let y=n.state===1?Y:Y-(n.at-t)*speed,end=Y-(n.at+n.len-t)*speed
- if(y<top-22||end>Y+50)continue
- if(n.len){rect(x-55,end,110,Math.max(0,y-end),9,col+'44');rect(x-55,end,110,6,3,col)}
- rect(x-84,y-17,168,39,8,'#0007');rect(x-84,y-19,168,38,8,col)
- label(n.len?'MANTÉN':l?'GAS':'FRENO',x,y+1,16,'#101205','900 italic')
+ label(down[l]?'SUELTA':l?'D':'A',x,Y,18,col)
+ const current=notes.find(n=>n.l===l&&n.state===1)
+ const captions={tap:'TOCA',hold:'MANTÉN',first:'DOBLE  1/2',second:'DOBLE  2/2',out:'MANTÉN',in:'CAMBIA'}
+ for(const n of notes){
+   if(n.l!==l||n.state===2)continue
+   const active=n.state===1, y=active?Y:Y-(n.at-t)*speed,end=Y-(n.end-t)*speed
+   if(y<top-22||end>Y+50)continue
+   const accent='#ffca55'
+   if(n.long&&end<y){
+     rect(x-56,end,112,y-end,7,col+(active?'66':'26'))
+     rect(x-56,end,112,4,2,accent)
+     if(y-end>54){
+       rect(x-58,end-11,116,22,6,accent)
+       label(n.kind==='out'?(l?'← CAMBIA':'CAMBIA →'):'SUELTA',x,end,14,'#14110a','900')
+     }
+   }
+   const lift=active&&(!n.long||t>=n.end-.09)
+   const caption=lift?(n.kind==='out'?'CAMBIA':'SUELTA'):active?'MANTÉN':captions[n.kind]
+   rect(x-84,y-17,168,39,8,'#0007');rect(x-84,y-19,168,38,8,lift?accent:col)
+   label(caption,x,y,16,'#101205','900 italic')
+   if(active){
+     rect(x-73,Y+12,146,4,2,'#0003')
+     rect(x-73,Y+12,146*clamp((n.end-t)/n.len),4,2,'#11161b')
+   }
  }
  ctx.restore()
  pedal(x,Y+109,l)
  label(l?'D   /   ACELERADOR':'A   /   FRENO',x,H-17,16,col,'900 italic')
- let f=fx[l];if(f&&t-f.at<.38){ctx.save();ctx.globalAlpha=clamp((.38-t+f.at)*6);label(f.msg,x,Y-58-(t-f.at)*75,23,f.r===2?'#ff775c':col,'900 italic');ctx.restore()}
+ let f=fx[l];if(!current&&f&&t-f.at<.38){ctx.save();ctx.globalAlpha=clamp((.38-t+f.at)*6);label(f.msg,x,Y+46,17,f.r===2?'#ff775c':col,'900 italic');ctx.restore()}
  }
  sparks=sparks.filter(p=>t-p.at<.36);for(let p of sparks){let dt=t-p.at;rect(114+p.l*212+p.x+p.dx*dt,Y-dt*p.dy,3,7,1,colors[p.l])}
- if(mode==='pause'||mode==='run'&&t<-beat*.85){rect(4,top,432,Y-top+36,13,'#05060999');label(mode==='pause'?'PAUSA':Math.max(1,Math.min(3,Math.floor(-t/beat))),220,(Y+top)/2,mode==='pause'?65:105,white,'900 italic')}
+ if(mode==='pause'||mode==='run'&&t<-beat*.85){rect(4,top,432,Y-top+36,13,'#05060999');label(mode==='pause'?'PAUSA':Math.max(1,Math.min(3,Math.floor(-t/beat))),220,(Y+top)/2,mode==='pause'?65:105,white,'900 italic')
+ label('Pisa en el recuadro',220,(Y+top)/2+76,21,white)
+ label('Suelta en amarillo',220,(Y+top)/2+104,21,'#ffca55')
+ }
 }
 
+$('road').closest('main').querySelector('aside p').textContent='Pisa al llegar al recuadro. Suelta cuando se ponga amarillo. En CAMBIA pasa al otro pedal. DOBLE son dos toques separados.'
 let held=0,armed=false
 function frame(){
  if(mode==='run')t=now()-origin
@@ -258,8 +326,8 @@ $('start').disabled=true;$('setup').disabled=true;window.onkeydown=null
 const onKey=e=>{
  if(dlg.open||e.repeat)return
  if(e.code==='Space'){e.preventDefault();go()}
- if(['KeyA','ArrowLeft'].includes(e.code))keys[0]=1
- if(['KeyD','ArrowRight'].includes(e.code))keys[1]=1
+ if(['KeyA','ArrowLeft'].includes(e.code)){keys[0]=1;taps.add({lane:0,source:'Teclado'})}
+ if(['KeyD','ArrowRight'].includes(e.code)){keys[1]=1;taps.add({lane:1,source:'Teclado'})}
 }
 Promise.race([connect(),new Promise((_,reject)=>setTimeout(reject,20000))]).catch(()=>{profile='Sin conexión · local';personal=load(prefix+'best',0)}).finally(()=>{
  $('who').textContent=profile+' · '+personal+' pts'

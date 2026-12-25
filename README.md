@@ -3,6 +3,15 @@ Actividad individual de 30 segundos. Se abre desde el lanzador de aplicaciones d
 
 Para desplegar en Vercel consulta [VERCEL.md](VERCEL.md).
 
+## Cómo puntúa cada nota
+La partida dura 30 segundos. Pisa cuando la nota alcance el recuadro. El amarillo marca la salida.
+- TOCA. Pulsa y suelta rápido. La entrada vale el 60 % y la salida el 40 %.
+- MANTÉN. Mantén hasta el aviso amarillo y suelta. Entrada 30 %, tiempo de control 40 %, salida 30 %. Una salida fuera de margen conserva puntos parciales y rompe el combo.
+- CAMBIA. Suelta el pedal anterior y pisa el opuesto con un máximo de 180 ms de separación. Suelta el segundo al terminar su barra.
+- DOBLE. Completa dos pulsaciones separadas en el mismo carril. Mantener pulsado no genera otra entrada.
+
+El umbral calibrado determina cuándo pisas. Al bajar del 65 % de ese umbral se detecta la salida, para evitar rebotes. Teclado, ratón y pantalla usan pulsación y liberación. La precisión de control se calcula solo en notas largas. El máximo con bonus de combo es 6170 puntos.
+
 ## Probar
 Con Node.js 24, ejecuta `node server.js` en la carpeta y abre http://localhost:3000. El paquete incluye el cliente compilado. Fuera de Discord se guarda el récord en el navegador. Si cambias activity.js, ejecuta `npm ci` y `npm run build` antes de reiniciar o desplegar.
 
