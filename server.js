@@ -1,0 +1,39 @@
+import http from 'node:http'
+import {DatabaseSync} from 'node:sqlite'
+import {readFileSync} from 'node:fs'
+import {randomUUID} from 'node:crypto'
+const {CLIENT_ID,CLIENT_SECRET,PORT=3000,DB_PATH='scores.sqlite'}=process.env
+const db=new DatabaseSync(DB_PATH)
+db.exec('CREATE TABLE IF NOT EXISTS scores (id TEXT PRIMARY KEY, best INTEGER, last INTEGER)')
+const lookup=db.prepare('SELECT best,last FROM scores WHERE id=?')
+const store=db.prepare('INSERT INTO scores VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET best=max(best,excluded.best),last=excluded.last')
+const sessions=new Map()
+setInterval(()=>{for(const [k,v] of sessions)if(v.until<Date.now())sessions.delete(k)},60000).unref()
+const assets={'/':[readFileSync('public/index.html'),'text/html; charset=utf-8'],'/app.js':[readFileSync('public/app.js'),'text/javascript']}
+http.createServer(async(req,res)=>{
+ const send=(data,status=200,type='application/json')=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(Buffer.isBuffer(data)?data:JSON.stringify(data))}
+ try{
+ const path=req.url.split('?')[0]
+ if(Object.hasOwn(assets,path))return send(assets[path][0],200,assets[path][1])
+ if(path==='/config')return send({id:CLIENT_ID||null})
+ if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json'))return send({},400)
+ let body=''
+ for await(const part of req){body+=part;if(body.length>2048)return send({},413)}
+ const {code,key,score}=JSON.parse(body)
+ if(path==='/login'&&CLIENT_ID&&CLIENT_SECRET&&typeof code==='string'){
+ const token=await fetch('https://discord.com/api/oauth2/token',{method:'POST',body:new URLSearchParams({client_id:CLIENT_ID,client_secret:CLIENT_SECRET,grant_type:'authorization_code',code}),signal:AbortSignal.timeout(9000)})
+ if(!token.ok)return send({},401)
+ const {access_token}=await token.json()
+ const me=await fetch('https://discord.com/api/v10/users/@me',{headers:{Authorization:'Bearer '+access_token},signal:AbortSignal.timeout(9000)})
+ if(!me.ok)return send({},401)
+ const {id}=await me.json(),key=randomUUID()
+ sessions.set(key,{id,until:Date.now()+3600000})
+ return send({access_token,key,...lookup.get(id)})
+ }
+ const user=sessions.get(key)
+ if(!user||user.until<Date.now())return send({},401)
+ if(path!=='/score'||!Number.isInteger(score)||score<0||score>6170)return send({},400)
+ store.run(user.id,score,score)
+ return send(lookup.get(user.id))
+ }catch{return send({},400)}
+}).listen(+PORT,()=>console.log('Pedal Rush · http://localhost:'+PORT))

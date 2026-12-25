@@ -1,0 +1,16 @@
+# Project.D · Pedal Rush
+Actividad individual de 30 segundos. Se abre desde el lanzador de aplicaciones del chat de Discord. No hace falta un canal de voz. Usa el chat existente. No publica mensajes ni resultados en el canal.
+
+## Probar
+Con Node.js 24, ejecuta `node server.js` en la carpeta y abre http://localhost:3000. El paquete incluye el cliente compilado. Fuera de Discord se guarda el récord en el navegador. Si cambias activity.js, ejecuta `npm ci` y `npm run build` antes de reiniciar o desplegar.
+
+## Instalar como Activity
+1. En https://discord.com/developers/applications crea una aplicación. Activa Activities en Settings para escritorio/web y usa el Entry Point predeterminado Launch. En OAuth2 añade una URI de redirección como https://127.0.0.1. Usa el flujo de autorización del SDK con identify.
+2. Despliega este directorio con el Dockerfile, por ejemplo en Dokploy. Configura CLIENT_ID y CLIENT_SECRET de la aplicación como variables del servidor. Nunca publiques el secreto en el cliente. Asigna un dominio HTTPS al puerto 3000 y monta un volumen persistente con permisos de escritura para el usuario node en /data. Usa una instancia.
+3. En Activities > URL Mappings mapea / al dominio del servicio, sin https://. Configura la instalación en servidor con applications.commands e instala la app desde su enlace en tu servidor de pruebas. Usa la cuenta de desarrollador o un usuario autorizado de prueba y activa el modo desarrollador de Discord. Abre el lanzador en el chat de texto y selecciona la actividad. Antes de distribuirla al resto del servidor revisa las condiciones de publicación de Discord.
+4. Si aparece «Práctica local» o «Sin conexión», la cuenta no está sincronizada. Comprueba las variables, OAuth y las rutas /config, /login y /score. Guía oficial https://docs.discord.com/developers/activities/building-an-activity
+
+## Jugar
+Activa el volante con un botón. Calibra soltando ambos pedales al principio y pisando cada uno por separado. Mantén el gas un segundo para jugar o repetir y suéltalo durante la cuenta atrás. También puedes pulsar Jugar. Pisa cuando la nota alcance su recuadro y mantén las largas. Teclas A/D o táctil como alternativa. Si Discord restringe Gamepad API, prueba un mapeador local que traduzca freno y gas a A/D. No todos los dispositivos o clientes exponen los ejes. No hay puente USB dentro de Discord.
+## Datos
+SQLite guarda ID de Discord, última puntuación y récord. Sesión en memoria de una hora. El cliente calcula la puntuación y el servidor comprueba cuenta y rango. Pensado para juego casual de confianza, sin protección contra manipulación de puntos. Para eliminar datos borra la fila de scores por id y los datos del sitio en el dispositivo.
