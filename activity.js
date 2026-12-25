@@ -31,7 +31,99 @@ const $=id=>document.getElementById(id),c=$('road'),ctx=c.getContext('2d'),dlg=$
 function load(k,d){try{return JSON.parse(localStorage.getItem('pd2'+k))??d}catch{return d}}
 function save(k,v){try{localStorage.setItem('pd2'+k,JSON.stringify(v))}catch{}}
 let map=load('map',null),threshold=load('threshold',.28),level=$('level'),keys=[0,0],touch=new Map(),values=[0,0],down=[false,false],mode='idle',notes=[],beat,limit,t=0,origin,points,combo,maxCombo,total,count,judges,fx=[],sparks=[],sound=true,audio,lastBeat,cal=null,connected=false,hadPad=false
-level.selectedIndex=0
+const pressureColors=['#ff414e','#289cff']
+const pressureMode=()=>level.selectedIndex===0
+const ramps=[0,0]
+let lastInput=now(),sampleTime=0
+const modeInfo=document.querySelector('main aside p')
+$('sound').textContent='♪ Sonido ON'
+const oldInfo='Pisa al llegar al recuadro. Suelta cuando se ponga amarillo. En CAMBIA pasa al otro pedal. DOBLE son dos toques separados.'
+level.innerHTML='<option>Presión</option><option>Ritmo</option>'
+level.style.display='block';level.setAttribute('aria-label','Modo de juego')
+level.selectedIndex=load('gameMode',0)===1?1:0
+level.onpointerdown=()=>{armed=false}
+$('m0').style.background=pressureColors[0];$('m1').style.background=pressureColors[1]
+const peakPlan=[.6,.8,1,.5,.75,.9,.45,1,.65,.85]
+function initPressure(){
+ sampleTime=0
+ notes=peakPlan.map((peak,i)=>({at:i*3,l:i%2?0:1,peak,long:true,state:0,
+   times:[0,0,0],scores:[0,0,0]}))
+}
+function target(n,time){
+ const f=time-n.at
+ return n.peak*clamp(Math.min(f,2.7-f))
+}
+function pressurePlay(){
+ const stop=Math.min(30,t)
+ while(sampleTime<stop){
+   const n=notes[Math.min(9,Math.floor(sampleTime/3))]
+   const end=Math.min(stop,n.at+3,sampleTime+.02)
+   const mid=(end+sampleTime)/2, f=mid-n.at, goal=target(n,mid)
+   const part=f<1?0:f<1.7?1:2
+   if(f<2.7&&goal>.075){
+     const error=Math.abs(values[n.l]-goal)+values[1-n.l]
+     const q=clamp(1-(error-.075)/.32)*clamp(values[n.l]/Math.min(.11,goal))
+     n.scores[part]+=q*(end-sampleTime)
+     n.times[part]+=end-sampleTime
+   }
+   sampleTime=end
+   if(end===n.at+3){
+     const grades=n.scores.map((v,i)=>v/(n.times[i]||1))
+     ;[n.entry,n.control,n.release]=grades
+     judge(n)
+     tick(n.result===0)
+   }
+ }
+ if(t>=30){
+   mode='idle';level.disabled=false;$('start').textContent='JUGAR ▸'
+   results(points>pressureBest())
+ }
+}
+function pressureBest(){return load(prefix+'pressureBest',0)}
+function pressureGeometry(H){return {top:158,base:H-123}}
+function pointerValue(e){
+ const s=Math.min(c.clientWidth/440,c.clientHeight/670)
+ const {top,base}=pressureGeometry(c.clientHeight/s)
+ return clamp((base-(e.clientY-c.getBoundingClientRect().top)/s)/(base-top))
+}
+function drawPressure(H){
+ const {top,base}=pressureGeometry(H),height=base-top
+ const idle=mode==='idle', time=idle?(now()%6):Math.max(0,Math.min(29.999,t))
+ const idx=Math.floor(time/3),n=notes[idx],goal=target(n,time),f=time-n.at
+ const title=idle?'PRÁCTICA LIBRE':mode==='pause'?'PAUSA':t<0?'PREPÁRATE':f<1?'SUBE':f<1.7?'MANTÉN':f<2.7?'BAJA':'SUELTA'
+ const color=pressureColors[n.l]
+ label(idle?'MODO PRESIÓN':('SERIE  '+String(idx+1).padStart(2,'0')+' / 10'),91,23,16,white)
+ label((idle?30:Math.ceil(30-time))+' s',393,23,17,white)
+ rect(12,44,416,5,2,'#30353d')
+ for(let j=0;j<10;j++)rect(12+j*42,44,38*clamp((idle?0:time)/3-j),5,2,pressureColors[1-j%2])
+ label(title,220,82,27,white,'900 italic')
+ const cue=(n.l?'GAS':'FRENO')+'   0 → '+Math.round(n.peak*100)+' → 0 %'
+ label(idle?'Sigue la línea blanca al jugar':cue,220,116,18,idle?'#c3cad4':color)
+ for(let l=0;l<2;l++){
+   const x=l?319:121,col=pressureColors[l],v=values[l]
+   const w=112, left=x-w/2
+   rect(left-6,top-6,w+12,height+12,6,'#30353d')
+   rect(left-4,top-4,w+8,height+8,5,'#090b0f')
+   rect(left,top,w,height,1,col+'14')
+   if(v>0)rect(left,base-v*height,w,v*height,1,col)
+   for(let j=0;j<=20;j++){
+     let y=base-height*j/20,len=j%5===0?17:7
+     rect(left,y,len,1.5,0,'#ffffffaa');rect(left+w-len,y,len,1.5,0,'#ffffffaa')
+     if(j%5===0&&l===0)label(String(j*5),220,y,14,'#b3bac4')
+   }
+   if(l===n.l&&!idle){
+     const y=base-goal*height
+     rect(left,Math.max(top,y-height*.075),w,Math.min(base,y+height*.075)-Math.max(top,y-height*.075),1,'#ffffff30')
+     rect(left-12,y-4,w+24,8,2,'#080b10')
+     rect(left-12,y-2,w+24,4,1,white)
+     label(Math.round(goal*100)+'%',l?406:34,y,14,white)
+   }
+   label(Math.round(v*100)+'%',x,base+40,33,col,'900 italic')
+   label(l?'D  /  GAS':'A  /  FRENO',x,base+70,17,white,'900 italic')
+ }
+ const last=notes[idx-1]
+ label(idle?'Desliza en las barras o usa A y D':t<0?'Empieza en '+Math.ceil(-t):last&&f<.85?['PERFECTO','BIEN','FALLO'][last.result]:'Sigue la línea blanca',220,H-17,16,white)
+}
 const taps=new Set(),usedInputs=new Set(), activeSources=[new Set(),new Set()], standardPads=new Set()
 function pads(){
  standardPads.clear()
@@ -65,10 +157,12 @@ function reset(){
    add(i+1.5,1-l,'in',.65).previous=previous
    add(i+2.65,l,'first');add(i+3.3,l,'second')
  }
+ if(pressureMode())initPressure()
+ modeInfo.textContent=pressureMode()?'Sigue la línea blanca. Sube, mantén y baja la presión de cada pedal. Con el dedo o el ratón, arrastra sobre la barra. Con A y D, mantén para subir y suelta para bajar.':oldInfo
  points=combo=maxCombo=count=total=0;judges=[0,0,0];fx=[];sparks=[];lastBeat=-5;t=-.52*beat;update()
 }
 function update(){
- $('score').textContent=String(points).padStart(6,'0');$('combo').textContent='×'+combo;$('acc').textContent=count?Math.round(total/count)+'%':'—';$('best').textContent=personal;$('who').textContent=profile+' · '+personal+' pts'
+ $('score').textContent=String(points).padStart(6,'0');$('combo').textContent='×'+combo;$('acc').textContent=count?Math.round(total/count)+'%':'—';const record=pressureMode()?pressureBest():personal;$('best').textContent=record;$('who').textContent=profile+' · '+record+' pts'
 }
 function tick(high){
  if(!audio||!sound)return
@@ -87,12 +181,13 @@ function pause(){
 }
 function go(){if(mode==='run')pause();else if(mode==='pause')resume();else begin()}
 $('start').onclick=go
-level.onchange=()=>{save('level',level.selectedIndex);mode='idle';$('start').textContent='JUGAR ▸';reset()}
+level.onchange=()=>{level.blur();save('gameMode',level.selectedIndex);ramps.fill(0);mode='idle';$('start').textContent='JUGAR ▸';reset()}
 $('wide').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
-$('sound').onclick=()=>{sound=!sound;$('sound').textContent='♪ Ritmo '+(sound?'ON':'OFF')}
+$('sound').onclick=()=>{sound=!sound;$('sound').textContent='♪ Sonido '+(sound?'ON':'OFF')}
 window.onblur=()=>{pause();keys=[0,0];touch.clear();taps.clear()}
 window.onkeyup=e=>{if(['KeyA','ArrowLeft'].includes(e.code))keys[0]=0;if(['KeyD','ArrowRight'].includes(e.code))keys[1]=0}
-c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);touch.set(e.pointerId,{lane:+(e.offsetX>c.clientWidth/2),source:e.pointerType==='mouse'?'Ratón':e.pointerType==='pen'?'Lápiz':'Táctil'});taps.add(touch.get(e.pointerId))}
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);touch.set(e.pointerId,{value:pointerValue(e),lane:+(e.offsetX>c.clientWidth/2),source:e.pointerType==='mouse'?'Ratón':e.pointerType==='pen'?'Lápiz':'Táctil'});taps.add(touch.get(e.pointerId))}
+c.onpointermove=e=>{const p=touch.get(e.pointerId);if(p)p.value=pointerValue(e)}
 c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>touch.delete(e.pointerId)
 const windowIn=.18
 function quality(error,perfect,limit){
@@ -145,28 +240,32 @@ function play(edge){
 }
 function results(record){
  const input=[...usedInputs].join(' + ')||'Sin pulsaciones'
+ const pressure=pressureMode()
  const accuracy=$('acc').textContent
  const breakdown=['entry','control','release'].map(k=>{
    const group=k==='control'?notes.filter(n=>n.long):notes
    return Math.round(100*group.reduce((sum,n)=>sum+(n[k]||0),0)/group.length)
  })
- const detail='Entrada '+breakdown[0]+'% · Control '+breakdown[1]+'% · Salida '+breakdown[2]+'%'
+ const detail=(pressure?'Subida ':'Entrada ')+breakdown[0]+'% · Control '+breakdown[1]+(pressure?'% · Bajada ':'% · Salida ')+breakdown[2]+'%'
  const marks=notes.map(n=>n.result)
- const grid=Array.from({length:4},(_,i)=>marks.slice(i*11,i*11+11).map(r=>['🟩','🟨','⬛'][r]).join('')).join('\n')
- const message='🏁 **Pedal Rush · '+points+' pts**\n'+accuracy+' de precisión · Combo máximo ×'+maxCombo+'\n'+detail+'\nInput · '+input+'\n'+grid+'\n🟩 '+judges[0]+' perfectas · 🟨 '+judges[1]+' bien · ⬛ '+judges[2]+(judges[2]===1?' fallo':' fallos')
+ const grid=Array.from({length:Math.ceil(marks.length/11)},(_,i)=>marks.slice(i*11,i*11+11).map(r=>['🟩','🟨','⬛'][r]).join('')).join('\n')
+ const message='🏁 **Pedal Rush · '+level.value+' · '+points+' pts**\n'+accuracy+' de precisión · Combo máximo ×'+maxCombo+'\n'+detail+'\nInput · '+input+'\n'+grid+'\n🟩 '+judges[0]+' perfectas · 🟨 '+judges[1]+' bien · ⬛ '+judges[2]+(judges[2]===1?' fallo':' fallos')
  show(`<small class="hot">${record?'Nuevo récord':'Resultados'}</small>
  <h2>${points} PTS</h2>
  <p style="margin:10px 0">Precisión ${accuracy} · Combo máximo ×${maxCombo}</p>
  <div id="timing" style="font-size:13px;margin:6px 0 10px">${detail}</div>
  <div class="hot" id="inputResult">Input · ${input}</div>
- <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(11,1fr);gap:4px;margin:14px 0">${marks.map(r=>'<div style="height:14px;border-radius:3px;background:'+['#c2ff39','#ffce46','#40444c'][r]+'"></div>').join('')}</div>
+ <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(${pressure?10:11},1fr);gap:4px;margin:14px 0">${marks.map(r=>'<div style="height:14px;border-radius:3px;background:'+['#c2ff39','#ffce46','#40444c'][r]+'"></div>').join('')}</div>
  <div class="row" style="font-size:13px"><b class="hot">${judges[0]} perfectas</b><b style="color:#ffce46">${judges[1]} bien</b><b style="color:#b4bac4">${judges[2]} ${judges[2]===1?'fallo':'fallos'}</b></div>
  <p id="sync" style="font-size:13px;margin:12px 0 0"></p>
  <button class="full primary" id="share">${sdk?'COMPARTIR EN DISCORD':'COMPARTIR RESULTADO'}</button>
  <div id="feedback" role="status" style="font-size:14px;margin-top:8px"></div>
  <textarea readonly hidden id="manual" style="width:100%;height:130px;user-select:text" aria-label="Resultado para copiar"></textarea>
  <div class="row"><button id="copy" class="full">Copiar</button><button class="full" id="again">Repetir</button><button class="full" id="end">Volver</button></div>`)
- finish(points)
+ if(pressure){
+   save(prefix+'pressureBest',Math.max(pressureBest(),points));update()
+   $('sync').textContent='Presión · Récord local '+pressureBest()
+ }else finish(points)
  const btn=$('share'),feedback=$('feedback'),manual=$('manual')
  function fallback(){
    manual.hidden=false;manual.value=message;manual.focus();manual.select()
@@ -219,6 +318,7 @@ function inputs(){
  if(hadPad&&!connected&&mode==='run')pause()
  let status=connected?'● Pedales activos':map?'● Sin conexión':ks.length?'● Simulador detectado':'● Teclado / táctil'
  if($('status').textContent!==status){$('status').textContent=status;$('device').textContent=connected?map.map(m=>m.k.split('|')[1]).join(' / ')+(map[0].k===map[1].k?' · Eje combinado, sin dobles':' · Calibrados'):map?'Reconecta y activa el dispositivo o vuelve a calibrar.':ks.length?'Calibra el freno y el acelerador antes de jugar.':'Pulsa un botón del volante para conectar tus pedales.'}
+ const instant=now(),dt=Math.min(.09,Math.max(0,instant-lastInput));lastInput=instant
  return values.map((_,l)=>{
  const m=map?.[l], pedal=connected?clamp((a[m.k]-m.r)/m.d):0
  const previous=activeSources[l], sources=new Set()
@@ -228,7 +328,15 @@ function inputs(){
  const digital=sources.size>0
  const controller=connected&&standardPads.has(m.k.slice(0,m.k.lastIndexOf('|')))?'Mando':'Pedales'
  if(pedal>=threshold*(previous.has(controller)?.65:1))sources.add(controller)
- const v=values[l]=Math.max(digital?1:0,pedal)
+ let v=values[l]=Math.max(digital?1:0,pedal)
+ if(pressureMode()){
+   const key=sources.has('Teclado')
+   ramps[l]=clamp(ramps[l]+dt*(key?1.18:-1.18))
+   let drag=0
+   for(const p of touch.values())if(p.lane===l)drag=Math.max(drag,p.value)
+   if(pedal>.035)sources.add(controller)
+   v=values[l]=Math.max(ramps[l],drag,pedal)
+ }
  const before=down[l]
  down[l]=v>=threshold*(before?.65:1)
  activeSources[l]=sources
@@ -259,6 +367,7 @@ function draw(){
  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
  let s=Math.min(w/440,h/670),H=h/s,Y=H-191,top=74,speed=(Y-top)/([3.8,4.2,4.7][level.selectedIndex]*beat)
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c.width,c.height);ctx.setTransform(s*d,0,0,s*d,(w-440*s)*d/2,0)
+ if(pressureMode())return drawPressure(H)
  let phase=t<0?0:Math.min(2,Math.floor(t/(beat*16)))
  label(['01   /   TOCA Y SUELTA','02   /   MANTÉN Y SUELTA','03   /   CAMBIA + DOBLE'][phase],136,29,15,lime)
  label(Math.ceil(limit-Math.max(0,t))+' s',385,29,16,white)
@@ -307,14 +416,14 @@ function draw(){
  }
 }
 
-$('road').closest('main').querySelector('aside p').textContent='Pisa al llegar al recuadro. Suelta cuando se ponga amarillo. En CAMBIA pasa al otro pedal. DOBLE son dos toques separados.'
+
 let held=0,armed=false
 function frame(){
  if(mode==='run')t=now()-origin
  const edge=inputs();taps.clear()
- if(mode==='run')play(edge)
+ if(mode==='run'){if(pressureMode())pressurePlay();else play(edge)}
  if(!down[1])armed=true
- if(armed&&mode!=='run'&&connected&&values[1]>.6&&(!dlg.open||($('again')&&!$('share').disabled))){
+ if(armed&&mode!=='run'&&connected&&(activeSources[1].has('Pedales')||activeSources[1].has('Mando'))&&values[1]>.6&&(!dlg.open||($('again')&&!$('share').disabled))){
   held ||=now()
   if(now()-held>=1){armed=false;held=0;go()}
  }else held=0
@@ -324,7 +433,7 @@ function frame(){
 reset();draw()
 $('start').disabled=true;$('setup').disabled=true;window.onkeydown=null
 const onKey=e=>{
- if(dlg.open||e.repeat)return
+ if(dlg.open||e.repeat||e.target===level&&['ArrowLeft','ArrowRight'].includes(e.code))return
  if(e.code==='Space'){e.preventDefault();go()}
  if(['KeyA','ArrowLeft'].includes(e.code)){keys[0]=1;taps.add({lane:0,source:'Teclado'})}
  if(['KeyD','ArrowRight'].includes(e.code)){keys[1]=1;taps.add({lane:1,source:'Teclado'})}

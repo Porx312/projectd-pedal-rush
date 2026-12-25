@@ -1,9 +1,14 @@
 # Project.D · Pedal Rush
-Actividad individual de 30 segundos. Se abre desde el lanzador de aplicaciones del chat de Discord. No hace falta un canal de voz. Usa el chat existente. Al terminar, pulsa **Compartir en Discord**, elige el canal y confirma el envío. El mensaje incluye puntos, precisión, combo y las 44 notas en orden. También puedes copiarlo. La invitación inicial sigue siendo independiente.
+Actividad individual de 30 segundos. Se abre desde el lanzador de aplicaciones del chat de Discord. No hace falta un canal de voz. Usa el chat existente. Al terminar, pulsa **Compartir en Discord**, elige el canal y confirma el envío. El mensaje incluye puntos, precisión, combo y la cuadrícula de la ronda. También puedes copiarlo. La invitación inicial sigue siendo independiente.
 
 Para desplegar en Vercel consulta [VERCEL.md](VERCEL.md).
 
-## Cómo puntúa cada nota
+## Presión · modo inicial
+Sigue la marca blanca con el nivel real de freno (rojo) o acelerador (azul). Cada serie dura 3 segundos. La primera pide acelerar de 0 a 60 %, mantener y volver a 0. Diez series alternan entre los dos pedales. Cada subida y bajada vale un 30 % y mantener el nivel vale el 40 %. La tolerancia es de 7,5 puntos porcentuales y pisar el pedal contrario penaliza. El máximo con combo es de 1110 puntos y el récord se guarda localmente, separado de Ritmo.
+
+Usa los ejes calibrados, arrastra verticalmente con el dedo o el ratón, o mantén A/D para subir y suelta para bajar. En el teclado usa pulsaciones breves para mantener el nivel.
+
+## Ritmo · cómo puntúa cada nota
 La partida dura 30 segundos. Pisa cuando la nota alcance el recuadro. El amarillo marca la salida.
 - TOCA. Pulsa y suelta rápido. La entrada vale el 60 % y la salida el 40 %.
 - MANTÉN. Mantén hasta el aviso amarillo y suelta. Entrada 30 %, tiempo de control 40 %, salida 30 %. Una salida fuera de margen conserva puntos parciales y rompe el combo.
