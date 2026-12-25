@@ -1,9 +1,14 @@
 # Project.D · Pedal Rush
-Actividad individual de 30 segundos. Se abre desde el lanzador de aplicaciones del chat de Discord. No hace falta un canal de voz. Usa el chat existente. Al terminar, pulsa **Compartir en Discord**, elige el canal y confirma el envío. El mensaje incluye puntos, precisión, combo y la cuadrícula de la ronda. También puedes copiarlo. La invitación inicial sigue siendo independiente.
+Actividad individual con modo Infinito y dos retos de 30 segundos. Se abre desde el lanzador de aplicaciones del chat de Discord. No hace falta un canal de voz. Usa el chat existente. Al terminar, pulsa **Compartir en Discord**, elige el canal y confirma el envío. El mensaje incluye puntos, precisión, combo y la cuadrícula de la ronda. También puedes copiarlo. La invitación inicial sigue siendo independiente.
 
 Para desplegar en Vercel consulta [VERCEL.md](VERCEL.md).
 
-## Presión · modo inicial
+## Infinito · modo inicial
+Tres vidas y sin límite de tiempo. TOCA pide pulsar y soltar. DOBLE son dos pulsaciones. En CARGA, el bloque se detiene en el recuadro. Sigue la línea blanca al llenar, mantener y vaciar. Los pedales y gatillos usan su señal calibrada. Con el teclado, ratón o pantalla táctil mantén para llenar y suelta para vaciar. Rojo es freno y azul es acelerador.
+
+Cada nota fallida cuesta una vida, incluidos los bloques de carga con menos del 55 % o sin soltar al final. Las pulsaciones adicionales fuera de tiempo solo cortan el combo. Al tercer choque se muestra el resultado. El récord de Infinito es local. Se comparten los totales y hasta las últimas 44 notas.
+
+## Presión
 Sigue la marca blanca con el nivel real de freno (rojo) o acelerador (azul). Cada serie dura 3 segundos. La primera pide acelerar de 0 a 60 %, mantener y volver a 0. Diez series alternan entre los dos pedales. Cada subida y bajada vale un 30 % y mantener el nivel vale el 40 %. La tolerancia es de 7,5 puntos porcentuales y pisar el pedal contrario penaliza. El máximo con combo es de 1110 puntos y el récord se guarda localmente, separado de Ritmo.
 
 Usa los ejes calibrados, arrastra verticalmente con el dedo o el ratón, o mantén A/D para subir y suelta para bajar. En el teclado usa pulsaciones breves para mantener el nivel.

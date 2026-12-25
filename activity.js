@@ -38,11 +38,86 @@ let lastInput=now(),sampleTime=0
 const modeInfo=document.querySelector('main aside p')
 $('sound').textContent='♪ Sonido ON'
 const oldInfo='Pisa al llegar al recuadro. Suelta cuando se ponga amarillo. En CAMBIA pasa al otro pedal. DOBLE son dos toques separados.'
-level.innerHTML='<option>Presión</option><option>Ritmo</option>'
+level.innerHTML='<option>Presión</option><option>Ritmo</option><option>Infinito</option>'
 level.style.display='block';level.setAttribute('aria-label','Modo de juego')
-level.selectedIndex=load('gameMode',0)===1?1:0
+level.selectedIndex=load('selectedModeV3',2)
 level.onpointerdown=()=>{armed=false}
 $('m0').style.background=pressureColors[0];$('m1').style.background=pressureColors[1]
+const endless=()=>level.selectedIndex===2
+const infiniteBest=()=>load(prefix+'endless',0)
+let lives,nextBeat,wave,history,metrics,impact
+function extendRoad(){
+ // Keep the queue bounded, varying the tap sequence while alternating charge lanes.
+ while(nextBeat*beat<t+6){
+   const lane=wave%2,other=1-lane
+   const add=(offset,l,kind='tap')=>{
+     const at=(nextBeat+offset)*beat,long=kind==='charge',len=long?4*beat:kind==='tap' ? .16 : .13
+     notes.push({at,l,kind,len,end:at+len,state:0,long,part:[0,0,0],weight:[0,0,0],last:at})
+   }
+   add(0,lane)
+   if(wave>0&&wave%3!==0){
+     add(1,other,'first');add(1.65,other,'second')
+   }else add(1,other)
+   if(wave>1&&Math.random()<.65)add(2.4,other)
+   add(3,lane,'charge')
+   if(wave>2&&Math.random()<.55)add(7.15,other)
+   nextBeat+=8;wave++
+ }
+}
+function initEndless(){
+ lives=3;nextBeat=wave=0;history=[];metrics=[0,0,0,0];impact=-5
+ limit=Infinity;notes=[];ramps.fill(0);t=-.52*beat;extendRoad()
+ modeInfo.textContent='TOCA y suelta rápido. En CARGA sigue la raya blanca al subir y bajar. Con teclado o pantalla mantén para llenar y suelta para vaciar. Tres choques y termina la partida.'
+}
+function charging(l){
+ return endless()&&notes.find(n=>n.long&&n.l===l&&n.state!==2&&t>=n.at-.18&&t<=n.end)
+}
+function goalFor(progress){return clamp(Math.min(progress,1-progress)*3)}
+function chargeStep(n){
+ if(t<n.at)return
+ n.state=1
+ const stop=Math.min(n.end,t),dt=stop-n.last
+ if(dt>0){
+   const mid=((n.last+stop)/2-n.at)/n.len,section=Math.min(2,Math.floor(mid*3)),target=goalFor(mid)
+   const gap=Math.abs(values[n.l]-target)+values[1-n.l]
+   const quality=clamp(1-(gap-.1)/.32)*clamp(values[n.l]/Math.max(.01,Math.min(.1,target)))
+   n.part[section]+=dt*quality;n.weight[section]+=dt;n.last=stop
+ }
+ if(t>=n.end){
+   ;[n.entry,n.control,n.release]=n.part.map((v,i)=>v/(n.weight[i]||1))
+   judge(n,values[n.l]>.42?'SUELTA':'')
+ }
+}
+function drawCharge(n,x,y,col){
+ const active=t>=n.at,progress=clamp((t-n.at)/n.len),v=active?values[n.l]:0
+ const bottom=y+16,top=bottom-133,goal=goalFor(progress)
+ rect(x-84,top,168,137,10,'#10151c')
+ rect(x-84,top,168,137,10,col,true)
+ rect(x-77,top+7,154,96,5,col+'22')
+ if(v>0)rect(x-77,top+103-v*96,154,v*96,3,col)
+ for(let j=1;j<4;j++)rect(x-76,top+7+24*j,152,1,0,'#ffffff38')
+ if(active){
+   const line=top+103-goal*96
+   rect(x-81,line-3,162,7,2,'#0b0c11')
+   rect(x-81,line-1,162,3,1,white)
+   rect(x-34,top+40,68,28,5,'#080a0dd9')
+   label(Math.round(v*100)+'%',x,top+54,19,white)
+ }else{
+   label('↑  100%  ↓',x,top+54,21,white,'900 italic')
+ }
+ label(!active?'CARGA':progress<1/3?'SUBE ↑':progress<2/3?'MANTÉN':'BAJA ↓',x,top+120,16,active&&progress>=2/3?'#ffcd57':white,'900 italic')
+}
+function drawLives(){
+ label('∞   INFINITO',69,23,17,white,'900 italic')
+ label(count+' NOTAS',357,23,15,white)
+ for(let i=0;i<3;i++){
+   const x=184+36*i
+   rect(x-15,13,30,19,5,i<lives?'#ff414e':'#343842')
+   label(i<lives?'♥':'×',x,23,16,white)
+ }
+ label(t-impact<.56?'CHOQUE  ·  −1 VIDA':mode==='idle'?'TOCA O MANTÉN PARA CARGAR':'TOCA  /  CARGA',220,55,15,t-impact<.56?'#ff6167':'#bdc4ce')
+}
+
 const peakPlan=[.6,.8,1,.5,.75,.9,.45,1,.65,.85]
 function initPressure(){
  sampleTime=0
@@ -159,10 +234,13 @@ function reset(){
  }
  if(pressureMode())initPressure()
  modeInfo.textContent=pressureMode()?'Sigue la línea blanca. Sube, mantén y baja la presión de cada pedal. Con el dedo o el ratón, arrastra sobre la barra. Con A y D, mantén para subir y suelta para bajar.':oldInfo
+ if(endless())initEndless()
+ level.previousElementSibling.textContent=endless()?'Infinito · 3 vidas':'Partida rápida · 30 s'
+ document.querySelector('main aside .tag').textContent=endless()?'Project.D / ∞':'Project.D / 30 s'
  points=combo=maxCombo=count=total=0;judges=[0,0,0];fx=[];sparks=[];lastBeat=-5;t=-.52*beat;update()
 }
 function update(){
- $('score').textContent=String(points).padStart(6,'0');$('combo').textContent='×'+combo;$('acc').textContent=count?Math.round(total/count)+'%':'—';const record=pressureMode()?pressureBest():personal;$('best').textContent=record;$('who').textContent=profile+' · '+record+' pts'
+ $('score').textContent=String(points).padStart(6,'0');$('combo').textContent='×'+combo;$('acc').textContent=count?Math.round(total/count)+'%':'—';const record=endless()?infiniteBest():pressureMode()?pressureBest():personal;$('best').textContent=record;$('who').textContent=profile+' · '+record+' pts'
 }
 function tick(high){
  if(!audio||!sound)return
@@ -181,7 +259,7 @@ function pause(){
 }
 function go(){if(mode==='run')pause();else if(mode==='pause')resume();else begin()}
 $('start').onclick=go
-level.onchange=()=>{level.blur();save('gameMode',level.selectedIndex);ramps.fill(0);mode='idle';$('start').textContent='JUGAR ▸';reset()}
+level.onchange=()=>{level.blur();save('selectedModeV3',level.selectedIndex);ramps.fill(0);mode='idle';$('start').textContent='JUGAR ▸';reset()}
 $('wide').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
 $('sound').onclick=()=>{sound=!sound;$('sound').textContent='♪ Sonido '+(sound?'ON':'OFF')}
 window.onblur=()=>{pause();keys=[0,0];touch.clear();taps.clear()}
@@ -200,6 +278,11 @@ function judge(n,reason=''){
  n.result=r;n.state=2;count++;judges[r]++;total+=grade
  combo=r===2?0:combo+1;maxCombo=Math.max(combo,maxCombo)
  points+=grade+Math.min(combo,30)*2
+ if(endless()){
+   history.push(r);if(history.length>44)history.shift()
+   metrics[0]+=entry;metrics[1]+=n.long?control:0;metrics[2]+=release;metrics[3]+=Number(n.long)
+   if(r===2){lives--;impact=t;reason='CHOQUE'}
+ }
  flash(n.l,reason||['PERFECTO','BIEN','FALLO'][r],r);update()
 }
 function releaseNote(n,timeout){
@@ -217,9 +300,18 @@ function releaseNote(n,timeout){
 }
 function flash(l,msg,r){fx[l]={msg,r,at:t};if(r!==2)for(let i=0;i<14;i++)sparks.push({l,at:t,x:Math.random()*160-80,dx:Math.random()*140-70,dy:Math.random()*260+50})}
 function play(edge){
+ if(endless()){
+   notes=notes.filter(n=>n.state!==2)
+   extendRoad()
+ }
  let b=Math.floor(t/beat);if(b>lastBeat){tick(b%4===0);lastBeat=b}
  for(const n of notes){
+   if(endless()&&lives<=0)break
    if(n.state===2)continue
+   if(n.kind==='charge'){
+     if(t>=n.at-.18&&t<=n.end)edge[n.l]=false
+     chargeStep(n);continue
+   }
    if(n.state===1){
      if(!down[n.l])releaseNote(n,false)
      else if(t>n.end+(n.long ? .18 : .16))releaseNote(n,true)
@@ -233,6 +325,11 @@ function play(edge){
    }
  }
  for(let l=0;l<2;l++)if(edge[l]&&t>=0&&t<limit-.35*beat){combo=0;flash(l,'FUERA',2);update()}
+ if(endless()&&lives<=0){
+   armed=false;held=0
+   mode='idle';level.disabled=false;$('start').textContent='JUGAR ▸'
+   results(points>infiniteBest());return
+ }
  if(t>=limit){
  mode='idle';level.disabled=false;$('start').textContent='JUGAR ▸';let record=points>personal;update()
  results(record)
@@ -242,19 +339,21 @@ function results(record){
  const input=[...usedInputs].join(' + ')||'Sin pulsaciones'
  const pressure=pressureMode()
  const accuracy=$('acc').textContent
- const breakdown=['entry','control','release'].map(k=>{
+ const breakdown=endless()?metrics.slice(0,3).map((v,i)=>i===1&&!metrics[3]?'—':Math.round(100*v/(i===1?metrics[3]:count))):['entry','control','release'].map(k=>{
    const group=k==='control'?notes.filter(n=>n.long):notes
    return Math.round(100*group.reduce((sum,n)=>sum+(n[k]||0),0)/group.length)
  })
- const detail=(pressure?'Subida ':'Entrada ')+breakdown[0]+'% · Control '+breakdown[1]+(pressure?'% · Bajada ':'% · Salida ')+breakdown[2]+'%'
- const marks=notes.map(n=>n.result)
+ const detail=((pressure?'Subida ':'Entrada ')+breakdown[0]+'% · Control '+breakdown[1]+(pressure?'% · Bajada ':'% · Salida ')+breakdown[2]+'%').replace('—%','—')
+ const marks=endless()?history:notes.map(n=>n.result)
+ const caption=endless()?count+' notas · 3 choques'+(count>44?' · últimas 44':''):''
  const grid=Array.from({length:Math.ceil(marks.length/11)},(_,i)=>marks.slice(i*11,i*11+11).map(r=>['🟩','🟨','⬛'][r]).join('')).join('\n')
- const message='🏁 **Pedal Rush · '+level.value+' · '+points+' pts**\n'+accuracy+' de precisión · Combo máximo ×'+maxCombo+'\n'+detail+'\nInput · '+input+'\n'+grid+'\n🟩 '+judges[0]+' perfectas · 🟨 '+judges[1]+' bien · ⬛ '+judges[2]+(judges[2]===1?' fallo':' fallos')
+ const message='🏁 **Pedal Rush · '+level.value+' · '+points+' pts**\n'+accuracy+' de precisión · Combo máximo ×'+maxCombo+'\n'+detail+'\nInput · '+input+'\n'+(caption?caption+'\n':'')+grid+'\n🟩 '+judges[0]+' perfectas · 🟨 '+judges[1]+' bien · ⬛ '+judges[2]+(judges[2]===1?' fallo':' fallos')
  show(`<small class="hot">${record?'Nuevo récord':'Resultados'}</small>
  <h2>${points} PTS</h2>
  <p style="margin:10px 0">Precisión ${accuracy} · Combo máximo ×${maxCombo}</p>
  <div id="timing" style="font-size:13px;margin:6px 0 10px">${detail}</div>
  <div class="hot" id="inputResult">Input · ${input}</div>
+ ${endless()?'<div style="font-size:13px;margin-top:8px;color:#c1c6ce">'+caption+'</div>':''}
  <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(${pressure?10:11},1fr);gap:4px;margin:14px 0">${marks.map(r=>'<div style="height:14px;border-radius:3px;background:'+['#c2ff39','#ffce46','#40444c'][r]+'"></div>').join('')}</div>
  <div class="row" style="font-size:13px"><b class="hot">${judges[0]} perfectas</b><b style="color:#ffce46">${judges[1]} bien</b><b style="color:#b4bac4">${judges[2]} ${judges[2]===1?'fallo':'fallos'}</b></div>
  <p id="sync" style="font-size:13px;margin:12px 0 0"></p>
@@ -262,7 +361,10 @@ function results(record){
  <div id="feedback" role="status" style="font-size:14px;margin-top:8px"></div>
  <textarea readonly hidden id="manual" style="width:100%;height:130px;user-select:text" aria-label="Resultado para copiar"></textarea>
  <div class="row"><button id="copy" class="full">Copiar</button><button class="full" id="again">Repetir</button><button class="full" id="end">Volver</button></div>`)
- if(pressure){
+ if(endless()){
+   save(prefix+'endless',Math.max(infiniteBest(),points));update()
+   $('sync').textContent='Infinito · Récord local '+infiniteBest()
+ }else if(pressure){
    save(prefix+'pressureBest',Math.max(pressureBest(),points));update()
    $('sync').textContent='Presión · Récord local '+pressureBest()
  }else finish(points)
@@ -337,6 +439,14 @@ function inputs(){
    if(pedal>.035)sources.add(controller)
    v=values[l]=Math.max(ramps[l],drag,pedal)
  }
+ if(endless()){
+   const block=charging(l)
+   if(block){
+     if(mode==='run')ramps[l]=clamp(ramps[l]+dt*(digital?1:-1)*3/block.len)
+     v=values[l]=Math.max(ramps[l],pedal)
+     if(pedal>.035)sources.add(controller)
+   }else ramps[l]=0
+ }
  const before=down[l]
  down[l]=v>=threshold*(before?.65:1)
  activeSources[l]=sources
@@ -356,7 +466,8 @@ function pedal(x,y,l){
  rect(-w/2-3,-h/2-3,w+6,h+12,11,'#090a0d')
  let g=ctx.createLinearGradient(-w/2,-h/2,w/2,h/2)
  g.addColorStop(0,'#fff');g.addColorStop(.35,'#9b9fa6');g.addColorStop(.6,'#d7dbe0');g.addColorStop(1,'#646771')
- rect(-w/2,-h/2,w,h,8,down[l]?colors[l]:g)
+ rect(-w/2,-h/2,w,h,8,down[l]&&!endless()?colors[l]:g)
+ if(endless()&&v>0){ctx.save();ctx.clip();rect(-w/2,h/2-h*v,w,h*v,0,pressureColors[l]);ctx.restore()}
  for(let j=0;j<(l?6:4);j++)for(let i=0;i<(l?2:4);i++){
  let a=(i-(l?.5:1.5))*19,b=(j-(l?2.5:1.5))*15
  rect(a-5,b-4,10,10,5,'#ffffff88');rect(a-5,b-5,10,10,5,'#15171a')}
@@ -369,12 +480,15 @@ function draw(){
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c.width,c.height);ctx.setTransform(s*d,0,0,s*d,(w-440*s)*d/2,0)
  if(pressureMode())return drawPressure(H)
  let phase=t<0?0:Math.min(2,Math.floor(t/(beat*16)))
+ if(endless())drawLives()
+ else{
  label(['01   /   TOCA Y SUELTA','02   /   MANTÉN Y SUELTA','03   /   CAMBIA + DOBLE'][phase],136,29,15,lime)
  label(Math.ceil(limit-Math.max(0,t))+' s',385,29,16,white)
  rect(12,49,416,4,2,'#363a40');rect(12,49,416*clamp(t/limit),4,2,lime)
+ }
  for(let l=0;l<2;l++){
- let x=114+l*212,col=colors[l]
- rect(x-102,top,204,Y-top+36,13,l?'#1a1d23':'#171c14');rect(x-102,top,204,Y-top+36,13,l?'#343740':'#36412b',true)
+ let x=114+l*212,col=endless()?pressureColors[l]:colors[l]
+ rect(x-102,top,204,Y-top+36,13,endless()?(l?'#101b2a':'#231519'):l?'#1a1d23':'#171c14');rect(x-102,top,204,Y-top+36,13,endless()?col+'70':l?'#343740':'#36412b',true)
  ctx.save();ctx.clip()
  for(let j=Math.floor(t/beat);j<t/beat+6;j++){let y=Y-(j*beat-t)*speed;rect(x-100,y,200,1,0,j%4===0?'#ffffff30':'#ffffff13')}
  if(down[l]){let g=ctx.createLinearGradient(x,Y-170,x,Y);g.addColorStop(0,col+'00');g.addColorStop(1,col+'55');rect(x-100,Y-170,200,200,0,g)}
@@ -386,6 +500,7 @@ function draw(){
    if(n.l!==l||n.state===2)continue
    const active=n.state===1, y=active?Y:Y-(n.at-t)*speed,end=Y-(n.end-t)*speed
    if(y<top-22||end>Y+50)continue
+   if(n.kind==='charge'){drawCharge(n,x,y,col);continue}
    const accent='#ffca55'
    if(n.long&&end<y){
      rect(x-56,end,112,y-end,7,col+(active?'66':'26'))
@@ -398,7 +513,7 @@ function draw(){
    const lift=active&&(!n.long||t>=n.end-.09)
    const caption=lift?(n.kind==='out'?'CAMBIA':'SUELTA'):active?'MANTÉN':captions[n.kind]
    rect(x-84,y-17,168,39,8,'#0007');rect(x-84,y-19,168,38,8,lift?accent:col)
-   label(caption,x,y,16,'#101205','900 italic')
+   label(caption,x,y,16,endless()&&!lift?white:'#101205','900 italic')
    if(active){
      rect(x-73,Y+12,146,4,2,'#0003')
      rect(x-73,Y+12,146*clamp((n.end-t)/n.len),4,2,'#11161b')
@@ -411,8 +526,8 @@ function draw(){
  }
  sparks=sparks.filter(p=>t-p.at<.36);for(let p of sparks){let dt=t-p.at;rect(114+p.l*212+p.x+p.dx*dt,Y-dt*p.dy,3,7,1,colors[p.l])}
  if(mode==='pause'||mode==='run'&&t<-beat*.85){rect(4,top,432,Y-top+36,13,'#05060999');label(mode==='pause'?'PAUSA':Math.max(1,Math.min(3,Math.floor(-t/beat))),220,(Y+top)/2,mode==='pause'?65:105,white,'900 italic')
- label('Pisa en el recuadro',220,(Y+top)/2+76,21,white)
- label('Suelta en amarillo',220,(Y+top)/2+104,21,'#ffca55')
+ label(endless()?'Toque corto en TOCA':'Pisa en el recuadro',220,(Y+top)/2+76,21,white)
+ label(endless()?'Carga siguiendo la línea blanca':'Suelta en amarillo',220,(Y+top)/2+104,21,'#ffca55')
  }
 }
 
@@ -423,7 +538,7 @@ function frame(){
  const edge=inputs();taps.clear()
  if(mode==='run'){if(pressureMode())pressurePlay();else play(edge)}
  if(!down[1])armed=true
- if(armed&&mode!=='run'&&connected&&(activeSources[1].has('Pedales')||activeSources[1].has('Mando'))&&values[1]>.6&&(!dlg.open||($('again')&&!$('share').disabled))){
+ if(armed&&mode!=='run'&&!(endless()&&dlg.open)&&connected&&(activeSources[1].has('Pedales')||activeSources[1].has('Mando'))&&values[1]>.6&&(!dlg.open||($('again')&&!$('share').disabled))){
   held ||=now()
   if(now()-held>=1){armed=false;held=0;go()}
  }else held=0
