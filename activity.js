@@ -32,16 +32,20 @@ function load(k,d){try{return JSON.parse(localStorage.getItem('pd2'+k))??d}catch
 function save(k,v){try{localStorage.setItem('pd2'+k,JSON.stringify(v))}catch{}}
 let map=load('map',null),threshold=load('threshold',.28),level=$('level'),keys=[0,0],touch=new Map(),values=[0,0],down=[false,false],mode='idle',notes=[],beat,limit,t=0,origin,points,combo,maxCombo,total,count,judges,fx=[],sparks=[],sound=true,audio,lastBeat,cal=null,connected=false,hadPad=false
 level.selectedIndex=0
+const taps=new Set(),usedInputs=new Set(), activeSources=[new Set(),new Set()], standardPads=new Set()
 function pads(){
+ standardPads.clear()
  
  let a={}
  let devices=[];try{devices=navigator.getGamepads?.()||[]}catch{};for(let p of devices)if(p?.connected){
  let id=p.id+'#'+p.index
+ if(p.mapping==='standard')standardPads.add(id)
  for(let [i,v] of p.axes.entries())a[id+'|E'+i]=v
  for(let [i,v] of p.buttons.entries())a[id+'|B'+i]=v.value
  }return a
 }
 function reset(){
+ usedInputs.clear()
  beat=60/96; limit=48*beat;notes=[]
  function add(b,l,len=0){notes.push({at:b*beat,l,len:len*beat,state:0})}
  for(let i=0;i<16;i++){add(i,[0,1,0,1,1,0,1,0][i%8]);}
@@ -72,9 +76,9 @@ $('start').onclick=go
 level.onchange=()=>{save('level',level.selectedIndex);mode='idle';$('start').textContent='JUGAR ▸';reset()}
 $('wide').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
 $('sound').onclick=()=>{sound=!sound;$('sound').textContent='♪ Ritmo '+(sound?'ON':'OFF')}
-window.onblur=()=>{pause();keys=[0,0];touch.clear()}
+window.onblur=()=>{pause();keys=[0,0];touch.clear();taps.clear()}
 window.onkeyup=e=>{if(['KeyA','ArrowLeft'].includes(e.code))keys[0]=0;if(['KeyD','ArrowRight'].includes(e.code))keys[1]=0}
-c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);touch.set(e.pointerId,+(e.offsetX>c.clientWidth/2))}
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);touch.set(e.pointerId,{lane:+(e.offsetX>c.clientWidth/2),source:e.pointerType==='mouse'?'Ratón':e.pointerType==='pen'?'Lápiz':'Táctil'});taps.add(touch.get(e.pointerId))}
 c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>touch.delete(e.pointerId)
 function judge(n,r){
  n.result=r;n.state=2;count++;judges[r]++;total+=[100,65,0][r];combo=r===2?0:combo+1;maxCombo=Math.max(combo,maxCombo);points+=r===2?0:(r?65:100)+Math.min(combo,30)*2
@@ -98,13 +102,15 @@ function play(edge){
  }
 }
 function results(record){
+ const input=[...usedInputs].join(' + ')||'Sin pulsaciones'
  const accuracy=$('acc').textContent
  const marks=notes.map(n=>n.result)
  const grid=Array.from({length:4},(_,i)=>marks.slice(i*11,i*11+11).map(r=>['🟩','🟨','⬛'][r]).join('')).join('\n')
- const message='🏁 **Pedal Rush · '+points+' pts**\n'+accuracy+' de precisión · Combo máximo ×'+maxCombo+'\n'+grid+'\n🟩 '+judges[0]+' perfectas · 🟨 '+judges[1]+' bien · ⬛ '+judges[2]+' fallos'
+ const message='🏁 **Pedal Rush · '+points+' pts**\n'+accuracy+' de precisión · Combo máximo ×'+maxCombo+'\nInput · '+input+'\n'+grid+'\n🟩 '+judges[0]+' perfectas · 🟨 '+judges[1]+' bien · ⬛ '+judges[2]+' fallos'
  show(`<small class="hot">${record?'Nuevo récord':'Resultados'}</small>
  <h2>${points} PTS</h2>
  <p style="margin:10px 0">Precisión ${accuracy} · Combo máximo ×${maxCombo}</p>
+ <div class="hot" id="inputResult">Input · ${input}</div>
  <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(11,1fr);gap:4px;margin:14px 0">${marks.map(r=>'<div style="height:14px;border-radius:3px;background:'+['#c2ff39','#ffce46','#40444c'][r]+'"></div>').join('')}</div>
  <div class="row" style="font-size:13px"><b class="hot">${judges[0]} perfectas</b><b style="color:#ffce46">${judges[1]} bien</b><b style="color:#b4bac4">${judges[2]} fallos</b></div>
  <p id="sync" style="font-size:13px;margin:12px 0 0"></p>
@@ -166,7 +172,22 @@ function inputs(){
  let status=connected?'● Pedales activos':map?'● Sin conexión':ks.length?'● Simulador detectado':'● Teclado / táctil'
  if($('status').textContent!==status){$('status').textContent=status;$('device').textContent=connected?map.map(m=>m.k.split('|')[1]).join(' / ')+(map[0].k===map[1].k?' · Eje combinado, sin dobles':' · Calibrados'):map?'Reconecta y activa el dispositivo o vuelve a calibrar.':ks.length?'Calibra el freno y el acelerador antes de jugar.':'Pulsa un botón del volante para conectar tus pedales.'}
  return values.map((_,l)=>{
- let m=map?.[l],v=values[l]=Math.max(keys[l],+[...touch.values()].includes(l),connected?clamp((a[m.k]-m.r)/m.d):0),before=down[l];down[l]=v>=threshold*(before?.65:1)
+ const m=map?.[l], pedal=connected?clamp((a[m.k]-m.r)/m.d):0
+ const previous=activeSources[l], sources=new Set()
+ if(keys[l])sources.add('Teclado')
+ for(const pointer of taps)if(pointer.lane===l)sources.add(pointer.source)
+ for(const pointer of touch.values())if(pointer.lane===l)sources.add(pointer.source)
+ const digital=sources.size>0
+ const controller=connected&&standardPads.has(m.k.slice(0,m.k.lastIndexOf('|')))?'Mando':'Pedales'
+ if(pedal>=threshold*(previous.has(controller)?.65:1))sources.add(controller)
+ const v=values[l]=Math.max(digital?1:0,pedal)
+ const before=down[l]
+ down[l]=v>=threshold*(before?.65:1)
+ activeSources[l]=sources
+ // Ignore menu actions, pedal starts and the countdown before the first note window.
+ if(mode==='run'&&t>=-.18&&t<limit){
+   for(const source of sources)if(!previous.has(source))usedInputs.add(source)
+ }
  let p=Math.round(v*100)+'%';if($('v'+l).textContent!==p){$('v'+l).textContent=p;$('m'+l).style.width=p}
  return !before&&down[l]})
 }
@@ -221,8 +242,9 @@ function draw(){
 
 let held=0,armed=false
 function frame(){
- const edge=inputs()
- if(mode==='run'){t=now()-origin;play(edge)}
+ if(mode==='run')t=now()-origin
+ const edge=inputs();taps.clear()
+ if(mode==='run')play(edge)
  if(!down[1])armed=true
  if(armed&&mode!=='run'&&connected&&values[1]>.6&&(!dlg.open||($('again')&&!$('share').disabled))){
   held ||=now()
