@@ -1,12 +1,12 @@
 import {DiscordSDK} from '@discord/embedded-app-sdk'
-let sdk,session, personal=0, prefix='demo-',profile='Práctica local'
+let postAccess,autoToggle,sdk,session, personal=0, prefix='demo-',profile='Práctica local'
 async function post(path,data){
  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
  if(!r.ok)throw Error('Discord')
  return r.json()
 }
 async function connect(){
- const {id}=await (await fetch('/config')).json()
+ const {id,autoResults}=await (await fetch('/config')).json()
  if(!id||!new URLSearchParams(location.search).has('frame_id')){
  personal=load(prefix+'best',0);return
  }
@@ -16,6 +16,20 @@ async function connect(){
  const data=await post('/login',{code})
  const auth=await sdk.commands.authenticate({access_token:data.access_token})
  if(!auth)throw Error()
+ if(autoResults&&sdk.guildId&&sdk.instanceId){
+   postAccess=data.access_token
+   const box=document.createElement('label')
+   box.style.cssText='display:flex;align-items:center;justify-content:center;gap:7px;font:600 13px Arial;padding:7px;background:#171b20;color:#fff'
+   autoToggle=document.createElement('input')
+   autoToggle.type='checkbox';autoToggle.style.width='auto'
+   const preference='auto-'+auth.user.id
+   autoToggle.checked=load(preference,true)
+   autoToggle.onchange=()=>save(preference,autoToggle.checked)
+   box.append(autoToggle,'Publicar resultado en este canal al terminar')
+   const main=document.querySelector('main')
+   main.before(box)
+   main.style.height='calc(100dvh - '+(document.querySelector('header').offsetHeight+box.offsetHeight)+'px)'
+ }
  session=data.key;profile=auth.user.username;prefix=auth.user.id+'-';personal=Math.max(data.best||0,load(prefix+'best',0))
 }
 async function finish(score){
@@ -357,6 +371,7 @@ function results(record){
  <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(${pressure?10:11},1fr);gap:4px;margin:14px 0">${marks.map(r=>'<div style="height:14px;border-radius:3px;background:'+['#c2ff39','#ffce46','#40444c'][r]+'"></div>').join('')}</div>
  <div class="row" style="font-size:13px"><b class="hot">${judges[0]} perfectas</b><b style="color:#ffce46">${judges[1]} bien</b><b style="color:#b4bac4">${judges[2]} ${judges[2]===1?'fallo':'fallos'}</b></div>
  <p id="sync" style="font-size:13px;margin:12px 0 0"></p>
+ <div id="posted" role="status" style="font-size:14px;margin-top:8px;color:#c2ff39"></div>
  <button class="full primary" id="share">${sdk?'COMPARTIR EN DISCORD':'COMPARTIR RESULTADO'}</button>
  <div id="feedback" role="status" style="font-size:14px;margin-top:8px"></div>
  <textarea readonly hidden id="manual" style="width:100%;height:130px;user-select:text" aria-label="Resultado para copiar"></textarea>
@@ -369,6 +384,16 @@ function results(record){
    $('sync').textContent='Presión · Récord local '+pressureBest()
  }else finish(points)
  const btn=$('share'),feedback=$('feedback'),manual=$('manual')
+ if(postAccess&&autoToggle?.checked){
+   const status=$('posted')
+   status.textContent='Publicando en el canal…'
+   post('/score',{access:postAccess,instance:sdk.instanceId,report:{
+     mode:level.value,count,score:points,accuracy:parseInt(accuracy),combo:maxCombo,marks,inputs:[...usedInputs]
+   }}).then(({updated})=>{
+     status.textContent=updated?'Tarjeta del canal actualizada.':'Resultado publicado en el canal.'
+     btn.textContent='COMPARTIR EN OTRO CHAT'
+   }).catch(()=>{status.textContent='No se pudo publicar. Comprueba los permisos del bot o comparte manualmente.'})
+ }
  function fallback(){
    manual.hidden=false;manual.value=message;manual.focus();manual.select()
    feedback.textContent='Copia el resultado y pégalo en el chat.'

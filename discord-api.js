@@ -1,3 +1,4 @@
+import { publish } from './discord-results.js'
 import { randomUUID } from 'node:crypto'
 
 const { CLIENT_ID, CLIENT_SECRET } = process.env
@@ -23,10 +24,11 @@ export default async function handler(req, res) {
   const send = (status, data = {}) => res.status(status).json(data)
   const action = req.query.action
   if (action === 'config') {
-    return send(200, { id: CLIENT_ID && CLIENT_SECRET ? CLIENT_ID : null, persistent })
+    return send(200, { id: CLIENT_ID && CLIENT_SECRET ? CLIENT_ID : null, persistent, autoResults: Boolean(process.env.DISCORD_BOT_TOKEN) })
   }
   if (req.method !== 'POST') return send(405)
   if (!req.headers['content-type']?.startsWith('application/json')) return send(415)
+  if (action === 'score' && req.body?.report) return publish(req.body,send)
   const { code, key, score } = req.body || {}
   try {
     if (action === 'login') {
