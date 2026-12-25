@@ -1,1 +1,13 @@
-{"private":true,"type":"module","scripts":{"build":"esbuild activity.js --bundle --minify --outfile=public/app.js","start":"node server.js"},"dependencies":{"@discord/embedded-app-sdk":"^2.5.0","esbuild":"^0.28.2"}}
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild activity.js --bundle --minify --outfile=public/app.js",
+    "start": "node server.js",
+    "postbuild": "node version-client.js"
+  },
+  "dependencies": {
+    "@discord/embedded-app-sdk": "^2.5.0",
+    "esbuild": "^0.28.2"
+  }
+}

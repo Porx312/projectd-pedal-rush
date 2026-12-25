@@ -23,7 +23,7 @@ La partida dura 30 segundos. Pisa cuando la nota alcance el recuadro. El amarill
 El umbral calibrado determina cuándo pisas. Al bajar del 65 % de ese umbral se detecta la salida, para evitar rebotes. Teclado, ratón y pantalla usan pulsación y liberación. La precisión de control se calcula solo en notas largas. El máximo con bonus de combo es 6170 puntos.
 
 ## Probar
-Con Node.js 24, ejecuta `node server.js` en la carpeta y abre http://localhost:3000. El paquete incluye el cliente compilado. Fuera de Discord se guarda el récord en el navegador. Si cambias activity.js, ejecuta `npm ci` y `npm run build` antes de reiniciar o desplegar.
+Con Node.js 24, ejecuta `node server.js` en la carpeta y abre http://localhost:3000. El paquete incluye el cliente compilado. Fuera de Discord se guarda el récord en el navegador. Si cambias activity.js, ejecuta `npm ci` y `npm run build` y publica juntos `public/app.js` y `public/index.html`.
 
 ## Instalar como Activity
 1. En https://discord.com/developers/applications crea una aplicación. Activa Activities en Settings para escritorio/web y usa el Entry Point predeterminado Launch. En OAuth2 añade una URI de redirección como https://127.0.0.1. Usa el flujo de autorización del SDK con identify.
