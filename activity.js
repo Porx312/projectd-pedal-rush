@@ -1,5 +1,5 @@
 import {DiscordSDK} from '@discord/embedded-app-sdk'
-let session, personal=0, prefix='demo-',profile='Práctica local'
+let sdk,session, personal=0, prefix='demo-',profile='Práctica local'
 async function post(path,data){
  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
  if(!r.ok)throw Error('Discord')
@@ -10,7 +10,7 @@ async function connect(){
  if(!id||!new URLSearchParams(location.search).has('frame_id')){
  personal=load(prefix+'best',0);return
  }
- const sdk=new DiscordSDK(id)
+ sdk=new DiscordSDK(id)
  await sdk.ready()
  const {code}=await sdk.commands.authorize({client_id:id,response_type:'code',state:'',prompt:'none',scope:['identify']})
  const data=await post('/login',{code})
@@ -77,7 +77,7 @@ window.onkeyup=e=>{if(['KeyA','ArrowLeft'].includes(e.code))keys[0]=0;if(['KeyD'
 c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);touch.set(e.pointerId,+(e.offsetX>c.clientWidth/2))}
 c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>touch.delete(e.pointerId)
 function judge(n,r){
- n.state=2;count++;judges[r]++;total+=[100,65,0][r];combo=r===2?0:combo+1;maxCombo=Math.max(combo,maxCombo);points+=r===2?0:(r?65:100)+Math.min(combo,30)*2
+ n.result=r;n.state=2;count++;judges[r]++;total+=[100,65,0][r];combo=r===2?0:combo+1;maxCombo=Math.max(combo,maxCombo);points+=r===2?0:(r?65:100)+Math.min(combo,30)*2
  flash(n.l,['PERFECTO','BIEN','FALLO'][r],r);update()
 }
 function flash(l,msg,r){fx[l]={msg,r,at:t};if(r!==2)for(let i=0;i<14;i++)sparks.push({l,at:t,x:Math.random()*160-80,dx:Math.random()*140-70,dy:Math.random()*260+50})}
@@ -94,8 +94,46 @@ function play(edge){
  for(let l=0;l<2;l++)if(edge[l]&&t>=0&&t<limit-.35*beat){combo=0;flash(l,'FUERA',2);update()}
  if(t>=limit){
  mode='idle';level.disabled=false;$('start').textContent='JUGAR ▸';let record=points>personal;update()
- show('<small class="hot">'+(record?'Nuevo récord':'Resultados')+'</small><h2>'+points+' PTS</h2><p>Precisión '+$('acc').textContent+' · Combo máximo ×'+maxCombo+'</p><p>Perfectas '+judges[0]+' &nbsp; / &nbsp; Bien '+judges[1]+' &nbsp; / &nbsp; Fallos '+judges[2]+'</p><p id="sync"></p><button class="full primary" id="again">REPETIR ▸</button><button class="full" id="end">Volver</button>');finish(points);$('again').onclick=begin;$('end').onclick=()=>dlg.close()
+ results(record)
  }
+}
+function results(record){
+ const accuracy=$('acc').textContent
+ const marks=notes.map(n=>n.result)
+ const grid=Array.from({length:4},(_,i)=>marks.slice(i*11,i*11+11).map(r=>['🟩','🟨','⬛'][r]).join('')).join('\n')
+ const message='🏁 **Pedal Rush · '+points+' pts**\n'+accuracy+' de precisión · Combo máximo ×'+maxCombo+'\n'+grid+'\n🟩 '+judges[0]+' perfectas · 🟨 '+judges[1]+' bien · ⬛ '+judges[2]+' fallos'
+ show(`<small class="hot">${record?'Nuevo récord':'Resultados'}</small>
+ <h2>${points} PTS</h2>
+ <p style="margin:10px 0">Precisión ${accuracy} · Combo máximo ×${maxCombo}</p>
+ <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(11,1fr);gap:4px;margin:14px 0">${marks.map(r=>'<div style="height:14px;border-radius:3px;background:'+['#c2ff39','#ffce46','#40444c'][r]+'"></div>').join('')}</div>
+ <div class="row" style="font-size:13px"><b class="hot">${judges[0]} perfectas</b><b style="color:#ffce46">${judges[1]} bien</b><b style="color:#b4bac4">${judges[2]} fallos</b></div>
+ <p id="sync" style="font-size:13px;margin:12px 0 0"></p>
+ <button class="full primary" id="share">${sdk?'COMPARTIR EN DISCORD':'COMPARTIR RESULTADO'}</button>
+ <div id="feedback" role="status" style="font-size:14px;margin-top:8px"></div>
+ <textarea readonly hidden id="manual" style="width:100%;height:130px;user-select:text" aria-label="Resultado para copiar"></textarea>
+ <div class="row"><button id="copy" class="full">Copiar</button><button class="full" id="again">Repetir</button><button class="full" id="end">Volver</button></div>`)
+ finish(points)
+ const btn=$('share'),feedback=$('feedback'),manual=$('manual')
+ function fallback(){
+   manual.hidden=false;manual.value=message;manual.focus();manual.select()
+   feedback.textContent='Copia el resultado y pégalo en el chat.'
+ }
+ $('copy').onclick=async()=>{
+   try{await navigator.clipboard.writeText(message);feedback.textContent='Copiado. Pégalo en el chat.'}catch{fallback()}
+ }
+ btn.onclick=async()=>{
+   btn.disabled=true;feedback.textContent=''
+   try{
+     if(sdk){
+       const result=await sdk.commands.shareLink({message})
+       feedback.textContent=result.didSendMessage?'Resultado enviado.':result.didCopyLink?'Enlace copiado. Para copiar también los puntos, pulsa Copiar.':result.success?'Compartido.':'Envío cancelado.'
+     }else if(navigator.share){
+       await navigator.share({text:message,url:location.origin+'/'})
+     }else await $('copy').onclick()
+   }catch(e){if(e.name!=='AbortError')fallback()}
+   finally{btn.disabled=false}
+ }
+ $('again').onclick=begin;$('end').onclick=()=>dlg.close()
 }
 function show(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal()}
 dlg.onclose=()=>{cal=null;if(mode==='idle')reset()}
@@ -186,7 +224,7 @@ function frame(){
  const edge=inputs()
  if(mode==='run'){t=now()-origin;play(edge)}
  if(!down[1])armed=true
- if(armed&&mode!=='run'&&connected&&values[1]>.6&&(!dlg.open||$('again'))){
+ if(armed&&mode!=='run'&&connected&&values[1]>.6&&(!dlg.open||($('again')&&!$('share').disabled))){
   held ||=now()
   if(now()-held>=1){armed=false;held=0;go()}
  }else held=0

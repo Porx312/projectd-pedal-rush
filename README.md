@@ -1,5 +1,7 @@
 # Project.D · Pedal Rush
-Actividad individual de 30 segundos. Se abre desde el lanzador de aplicaciones del chat de Discord. No hace falta un canal de voz. Usa el chat existente. No publica mensajes ni resultados en el canal.
+Actividad individual de 30 segundos. Se abre desde el lanzador de aplicaciones del chat de Discord. No hace falta un canal de voz. Usa el chat existente. Al terminar, pulsa **Compartir en Discord**, elige el canal y confirma el envío. El mensaje incluye puntos, precisión, combo y las 44 notas en orden. También puedes copiarlo. La invitación inicial sigue siendo independiente.
+
+Para desplegar en Vercel consulta [VERCEL.md](VERCEL.md).
 
 ## Probar
 Con Node.js 24, ejecuta `node server.js` en la carpeta y abre http://localhost:3000. El paquete incluye el cliente compilado. Fuera de Discord se guarda el récord en el navegador. Si cambias activity.js, ejecuta `npm ci` y `npm run build` antes de reiniciar o desplegar.
