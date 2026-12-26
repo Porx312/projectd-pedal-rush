@@ -18,17 +18,18 @@ async function discord(path, {access, method = 'GET', body} = {}) {
 }
 
 export async function launchAdmin(body, send) {
-  if (!DISCORD_BOT_TOKEN || !snowflake(CLIENT_ID)) return send(503)
+  if (!DISCORD_BOT_TOKEN || !snowflake(CLIENT_ID)) return send(503, {state:'not_configured'})
   const {access, operation} = body || {}
   if (typeof access !== 'string' || !access || access.length > 1024 ||
       !['status', 'activate'].includes(operation)) return send(400)
   try {
     const auth = await discord('/oauth2/@me', {access})
-    if (auth.application?.id !== CLIENT_ID || !snowflake(auth.user?.id)) return send(401)
+    if (auth.application?.id !== CLIENT_ID || !snowflake(auth.user?.id)) return send(401, {state:'invalid_session'})
     const app = await discord('/applications/@me')
     // Team-owned applications are restricted to the team owner.
     const owner = app.team ? app.team.owner_user_id : app.owner?.id
-    if (app.id !== CLIENT_ID || !snowflake(owner) || auth.user.id !== owner) return send(403)
+    if (app.id !== CLIENT_ID || !snowflake(owner)) return send(403, {state:'owner_unavailable'})
+    if (auth.user.id !== owner) return send(403, {state:'not_owner'})
     if (app.interactions_endpoint_url !== endpoint) return send(200, {state: 'endpoint_required'})
     const path = '/applications/' + CLIENT_ID + '/commands'
     const commands = await discord(path)

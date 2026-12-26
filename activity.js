@@ -1,6 +1,6 @@
 import {DiscordSDK} from '@discord/embedded-app-sdk'
 document.documentElement.classList.toggle('discord-embedded',new URLSearchParams(location.search).has('frame_id')||location.hostname.endsWith('.discordsays.com'))
-let postAccess,adminAccess,sdk,session, personal=0, prefix='demo-',profile='Local practice'
+let postAccess,adminAccess,sdk,session, discordConnection='connecting', personal=0, prefix='demo-',profile='Local practice'
 async function post(path,data){
  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
  if(!r.ok)throw Error('Discord')
@@ -9,7 +9,7 @@ async function post(path,data){
 async function connect(){
  const {id,autoResults}=await (await fetch('/config')).json()
  if(!id||!new URLSearchParams(location.search).has('frame_id')){
- personal=load(prefix+'best',0);return
+ discordConnection='outside';personal=load(prefix+'best',0);return
  }
  sdk=new DiscordSDK(id)
  await sdk.ready()
@@ -18,6 +18,7 @@ async function connect(){
  const auth=await sdk.commands.authenticate({access_token:data.access_token})
  if(!auth)throw Error()
  adminAccess=data.access_token
+ discordConnection='connected'
  if(autoResults&&sdk.guildId&&sdk.instanceId){
    postAccess=data.access_token
 
@@ -209,15 +210,16 @@ c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{
 $('help').onclick=()=>{
  pause()
  show(`<small class="hot">DAILY CHALLENGE · UTC</small><h2>PEDAL RUSH</h2>
+ <section id="launch-admin" style="border:1px solid #383e4a;border-radius:10px;padding:12px;margin-bottom:16px"></section>
  <p>Match the colored edge to the white line before the timer runs out. The green band shows the accepted range.</p>
  <p>Use calibrated pedals, LT / RT triggers, or swipe up from either metal pedal. Swipe down to reduce pressure. Lift your finger to return to 0%.</p>
  <p><b>HIT</b> · Reach the target and release when prompted.<br><b>HOLD</b> · Hold the pressure for 2 seconds.<br><b>RELEASE</b> · Follow the falling target.<br><b>BUILD</b> · Follow the rising target.<br><b>SWITCH</b> · Release the brake and build throttle.</p>
  <p>You have 0.3 s to correct your pressure while tracking. Release both controls at the end. Three crashes end the run.</p>
  <p>Perfect +100 · Great +75 · Good +50. Every 5 consecutive hits increases your multiplier up to ×5.</p>
  <p>In Discord, your first daily score and new personal records are posted to the current channel automatically.</p>
- <p>Local best today · ${infiniteBest()} pts</p><section id="launch-admin" hidden></section><button class="full primary" id="close">Got it</button>`)
+ <p>Local best today · ${infiniteBest()} pts</p><button class="full primary" id="close">Got it</button>`)
  $('close').onclick=()=>dlg.close()
- if(adminAccess) loadLaunchAdmin()
+ loadLaunchAdmin()
 }
 async function loadLaunchAdmin(){
  const mount=$('launch-admin')
@@ -227,12 +229,23 @@ async function loadLaunchAdmin(){
   command_missing:'No unique launch command was found.',
   unknown_handler:'The launch command uses an unexpected setting.',
   active:'Custom launch is enabled.',
-  unverified:'The update could not be verified. Reopen this menu to check.'
+  unverified:'The update could not be verified. Reopen this menu to check.',
+  connecting:'Connecting to your Discord account. Close and reopen this menu in a moment.',
+  outside:'Launch Pedal Rush inside Discord with the application owner account.',
+  disconnected:'Discord sign-in did not complete. Leave the activity and reopen it.',
+  not_owner:'Only the Discord application owner can activate custom launch.',
+  owner_unavailable:'Discord did not report the application owner. Verification is unavailable.',
+  invalid_session:'Your Discord session could not be verified. Leave the activity and reopen it.',
+  not_configured:'Discord bot configuration is unavailable on the server.',
+  unavailable:'Could not check the Discord configuration. Reopen this menu to retry.',
+  checking:'Checking your Discord account…'
  }
  function render(state){
   if(!mount.isConnected)return
   mount.replaceChildren()
-  mount.hidden=false
+  const heading=document.createElement('small')
+  heading.className='hot';heading.textContent='Discord launch settings'
+  mount.append(heading)
   const label=document.createElement('p')
   label.textContent=state==='ready'?'Manage how Pedal Rush opens in Discord. This setting applies to every server.':labels[state]||'Unable to check the launch configuration.'
   mount.append(label)
@@ -250,7 +263,7 @@ async function loadLaunchAdmin(){
    }
    button.disabled=true;button.textContent='Activating…'
    try{
-    const result=await post('/launch-admin',{access:adminAccess,operation:'activate'})
+    const result=await adminRequest('activate')
     render(result.state)
    }catch{
     label.textContent='Could not confirm the update. Close and reopen this menu to check.'
@@ -259,10 +272,18 @@ async function loadLaunchAdmin(){
   }
   mount.append(button)
  }
+ async function adminRequest(operation){
+  const res=await fetch('/launch-admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access:adminAccess,operation})})
+  const data=await res.json().catch(()=>({}))
+  if(data.state)return data
+  return {state:({401:'invalid_session',403:'not_owner',503:'not_configured'})[res.status]||'unavailable'}
+ }
+ if(!adminAccess){render(discordConnection);return}
+ render('checking')
  try{
-  const result=await post('/launch-admin',{access:adminAccess,operation:'status'})
+  const result=await adminRequest('status')
   render(result.state)
- }catch{}
+ }catch{render('unavailable')}
 }
 function results(record){
  const input=[...usedInputs].map(i=>icons[i]).join(' + ')||'No input'
@@ -473,6 +494,6 @@ function frame(){
 for(let l=0;l<2;l++)$('m'+l).style.background=colors[l]
 reset();draw()
 $('start').disabled=true;$('setup').disabled=true
-Promise.race([connect(),new Promise((_,reject)=>setTimeout(reject,20000))]).catch(()=>{profile='Disconnected · local'}).finally(()=>{
+Promise.race([connect(),new Promise((_,reject)=>setTimeout(reject,20000))]).catch(()=>{discordConnection='disconnected';profile='Disconnected · local'}).finally(()=>{
  $('setup').disabled=false;reset();frame()
 })
