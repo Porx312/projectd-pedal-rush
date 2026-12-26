@@ -83,10 +83,10 @@ export async function publish({report:r,instance,access,cardId},send){
    const lines=[]
    while(cells.length)lines.push(cells.splice(0,11).join(''))
    const embed={title,color:0xc2ff39,author:{name:user.global_name||user.username},
-     description:'🏁 **Récord personal del día**\n**'+r.score+' pts** · '+r.accuracy+'% de precisión · Combo ×'+r.combo+
-       '\nNivel '+r.count+' · '+r.inputs.join(' + ')+'\nFreno '+fmt(r.brake)+' · Gas '+fmt(r.gas)+'\n\n'+lines.join('\n')+'\n🟥 Freno · 🟦 Gas · ⬛ Choque',
-     fields:[{name:'Top 5 del canal · UTC',value:top}],
-     footer:{text:r.count>44?'Últimos 44 objetivos · Project.D':'Project.D · Pedal Rush'}}
+     description:'🏁 **Daily personal record**\n**'+r.score+' pts** · '+r.accuracy+'% accuracy · Combo ×'+r.combo+
+       '\nLevel '+r.count+' · '+r.inputs.map(i=>({Pedales:'Pedals',Mando:'Controller','Táctil':'Touch'}[i])).join(' + ')+'\nBrake '+fmt(r.brake)+' · Throttle '+fmt(r.gas)+'\n\n'+lines.join('\n')+'\n🟥 Brake · 🟦 Throttle · ⬛ Crash',
+     fields:[{name:'Channel top 5 · UTC',value:top}],
+     footer:{text:r.count>44?'Last 44 targets · Project.D':'Project.D · Pedal Rush'}}
    if(user.avatar)embed.author.icon_url='https://cdn.discordapp.com/avatars/'+user.id+'/'+user.avatar+'.png?size=128'
    const payload={embeds:[embed],components:ready?[playButton]:[],allowed_mentions:{parse:[]}}
    const written=prior?await request(path+'/'+prior.id,'PATCH',payload)

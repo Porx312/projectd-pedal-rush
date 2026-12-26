@@ -1,5 +1,6 @@
 import {DiscordSDK} from '@discord/embedded-app-sdk'
-let postAccess,autoToggle,sdk,session, personal=0, prefix='demo-',profile='Práctica local'
+document.documentElement.classList.toggle('discord-embedded',new URLSearchParams(location.search).has('frame_id')||location.hostname.endsWith('.discordsays.com'))
+let postAccess,sdk,session, personal=0, prefix='demo-',profile='Local practice'
 async function post(path,data){
  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
  if(!r.ok)throw Error('Discord')
@@ -18,16 +19,7 @@ async function connect(){
  if(!auth)throw Error()
  if(autoResults&&sdk.guildId&&sdk.instanceId){
    postAccess=data.access_token
-   const box=document.createElement('label')
-   box.style.cssText='display:flex;align-items:center;justify-content:center;gap:7px;font:600 13px Arial;padding:7px;background:#171b20;color:#fff'
-   autoToggle=document.createElement('input')
-   autoToggle.type='checkbox';autoToggle.style.width='auto'
-   const preference='auto-'+auth.user.id
-   autoToggle.checked=load(preference,true)
-   autoToggle.onchange=()=>save(preference,autoToggle.checked)
-   box.append(autoToggle,'Compartir mi récord diario en este canal')
-   const main=document.querySelector('main')
-   main.before(box)
+
  }
  session=data.key;profile=auth.user.username;prefix=auth.user.id+'-';personal=Math.max(data.best||0,load(prefix+'best',0))
 }
@@ -45,7 +37,7 @@ const infiniteBest=()=>load(bestKey(),0)
 const multiplier=()=>Math.min(5,1+Math.floor(combo/5))
 const controlScores=()=>stats.map(([sum,n])=>n?Math.round(sum/n):null)
 const formatScore=n=>n===null?'—':n+'%'
-const icons={Pedales:'🏎️',Mando:'🎮','Táctil':'📱'}
+const icons={Pedales:'🏎️ Pedals',Mando:'🎮 Controller','Táctil':'📱 Touch'}
 function random(){
  seed=(Math.imul(seed,1664525)+1013904223)>>>0
  return seed/4294967296
@@ -70,7 +62,7 @@ function spawn(){
 }
 function reset(){
  day=today();seed=Number(day.replaceAll('-',''))
- $('daily').textContent='RETO '+day.slice(8)+'/'+day.slice(5,7)
+ $('daily').textContent='DAILY '+day.slice(8)+'/'+day.slice(5,7)
  usedInputs.clear();lives=3;history=[];stats=[[0,0],[0,0]]
  points=combo=maxCombo=count=total=0;judges=[0,0,0,0]
  spawn();update()
@@ -94,10 +86,10 @@ function judge(miss){
    stats[l][0]+=score;stats[l][1]++
  }
  if(miss)lives--
- feedback=['PERFECT','GREAT','CHOQUE','GOOD'][r]
+ feedback=['PERFECT','GREAT','CRASH','GOOD'][r]
  tick(!miss);update();enter('feedback')
  if(!lives){
-  mode='idle';armed=false;held=0;$('start').textContent='JUGAR ▸'
+  mode='idle';armed=false;held=0;$('start').textContent='PLAY ▸'
   results(points>infiniteBest())
  }
 }
@@ -163,11 +155,11 @@ function begin(){
 }
 function resume(){
  try{audio??=new AudioContext();audio.resume()}catch{}
- mode='run';lastFrame=now();$('start').textContent='PAUSA Ⅱ'
+ mode='run';lastFrame=now();$('start').textContent='PAUSE Ⅱ'
 }
 function pause(){
  if(mode!=='run')return
- mode='pause';touch.clear();$('start').textContent='CONTINUAR ▸'
+ mode='pause';touch.clear();$('start').textContent='RESUME ▸'
 }
 function go(){if(mode==='run')pause();else if(mode==='pause')resume();else begin()}
 $('start').onclick=go
@@ -215,49 +207,44 @@ c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{
 }
 $('help').onclick=()=>{
  pause()
- show(`<small class="hot">RETO DIARIO · UTC</small><h2>PEDAL RUSH</h2>
- <p>Alinea el borde de color con la línea blanca antes de que termine la cuenta. La franja verde indica que estás dentro.</p>
- <p>Usa pedales calibrados, gatillos LT / RT o desliza hacia arriba desde el pedal metálico. Baja el dedo para reducir la presión. Levanta el dedo para volver al 0 %.</p>
- <p><b>HIT</b> · Alcanza la presión y suelta al aviso.<br><b>HOLD</b> · Mantén la presión 2 s.<br><b>RELEASE</b> · Sigue la bajada.<br><b>BUILD</b> · Sigue la subida.<br><b>SWITCH</b> · Baja el freno a cero y sube el gas.</p>
- <p>Tienes 0,3 s para corregir durante el seguimiento. Suelta ambos controles al final. Tres choques terminan la partida.</p>
- <p>Perfect +100 · Great +75 · Good +50. Cada 5 aciertos seguidos subes un multiplicador hasta ×5.</p>
- <p>Récord local de hoy · ${infiniteBest()} pts</p><button class="full primary" id="close">Entendido</button>`)
+ show(`<small class="hot">DAILY CHALLENGE · UTC</small><h2>PEDAL RUSH</h2>
+ <p>Match the colored edge to the white line before the timer runs out. The green band shows the accepted range.</p>
+ <p>Use calibrated pedals, LT / RT triggers, or swipe up from either metal pedal. Swipe down to reduce pressure. Lift your finger to return to 0%.</p>
+ <p><b>HIT</b> · Reach the target and release when prompted.<br><b>HOLD</b> · Hold the pressure for 2 seconds.<br><b>RELEASE</b> · Follow the falling target.<br><b>BUILD</b> · Follow the rising target.<br><b>SWITCH</b> · Release the brake and build throttle.</p>
+ <p>You have 0.3 s to correct your pressure while tracking. Release both controls at the end. Three crashes end the run.</p>
+ <p>Perfect +100 · Great +75 · Good +50. Every 5 consecutive hits increases your multiplier up to ×5.</p>
+ <p>In Discord, your first daily score and new personal records are posted to the current channel automatically.</p>
+ <p>Local best today · ${infiniteBest()} pts</p><button class="full primary" id="close">Got it</button>`)
  $('close').onclick=()=>dlg.close()
 }
 function results(record){
- const input=[...usedInputs].map(i=>icons[i]+' '+i).join(' + ')||'Sin pulsaciones'
+ const input=[...usedInputs].map(i=>icons[i]).join(' + ')||'No input'
  const accuracy=$('acc').textContent, marks=history
- const caption='Nivel '+count+' · 3 choques'+(count>44?' · últimos 44 objetivos':'')
+ const caption='Level '+count+' · 3 crashes'+(count>44?' · last 44 targets':'')
  const [brake,gas]=controlScores()
- const detail='Freno '+formatScore(brake)+' · Gas '+formatScore(gas)+' · '+judges[0]+' Perfect · '+judges[1]+' Great · '+judges[3]+' Good'
- const grid=Array.from({length:Math.ceil(marks.length/11)},(_,i)=>marks.slice(i*11,i*11+11).map(r=>['🟥','🟦','⬛'][r]).join('')).join('\n')
- const message='🏁 **Pedal Rush · '+day+' · '+points+' pts**\n'+accuracy+' de precisión · Combo máximo ×'+maxCombo+'\n'+detail+'\nInput · '+input+'\n'+caption+'\n'+grid+'\n🟥 Freno · 🟦 Gas · ⬛ Choque'
- show(`<small class="hot">${record?'Nuevo récord':'Resultados'}</small>
+ const detail='Brake '+formatScore(brake)+' · Throttle '+formatScore(gas)+' · '+judges[0]+' Perfect · '+judges[1]+' Great · '+judges[3]+' Good'
+ show(`<small class="hot">${record?'New record':'Results'}</small>
  <h2>${points} PTS</h2>
- <p style="margin:10px 0">Precisión ${accuracy} · Combo máximo ×${maxCombo}</p>
+ <p style="margin:10px 0">Accuracy ${accuracy} · Best combo ×${maxCombo}</p>
  <div id="timing" style="font-size:13px;margin:6px 0 10px">${detail}</div>
  <div class="hot" id="inputResult">Input · ${input}</div>
 
  <p>${caption}</p><div style="display:grid;grid-template-columns:repeat(11,1fr);gap:4px">${marks.map(r=>'<div style="height:16px;border-radius:3px;background:'+['#ff414e','#289cff','#414754'][r]+'"></div>').join('')}</div>
- <p>🟥 Freno · 🟦 Gas · ◼ Choque</p>
+ <p>🟥 Brake · 🟦 Throttle · ◼ Crash</p>
  <p id="sync" style="font-size:13px;margin:12px 0 0"></p>
  <div id="posted" role="status" style="font-size:14px;margin-top:8px;color:#c2ff39"></div>
- <button class="full primary" id="share">${sdk?'COMPARTIR EN DISCORD':'COMPARTIR RESULTADO'}</button>
- <div id="feedback" role="status" style="font-size:14px;margin-top:8px"></div>
- <textarea readonly hidden id="manual" style="width:100%;height:130px;user-select:text" aria-label="Resultado para copiar"></textarea>
- <div class="row"><button id="copy" class="full">Copiar</button><button class="full" id="again">Repetir</button><button class="full" id="end">Volver</button></div>`)
+ <div class="row"><button class="full primary" id="again">Play again</button><button class="full" id="end">Back</button></div>`)
 
  save(bestKey(),Math.max(infiniteBest(),points));update()
- $('sync').textContent='Récord del día · '+infiniteBest()+' pts'
- const btn=$('share'),feedback=$('feedback'),manual=$('manual')
- if(postAccess&&autoToggle?.checked&&usedInputs.size){
+ $('sync').textContent='Daily best · '+infiniteBest()+' pts'
+ if(postAccess&&usedInputs.size){
    const status=$('posted')
    const published=prefix+'posted-'+sdk.channelId+'-'+day,score=points
    const cardKey='rush-card-'+sdk.channelId+'-'+day
    if(sdk.channelId&&score<=load(published,-1)){
-     status.textContent='Tu récord del canal se mantiene.'
+     status.textContent='Your channel record still stands.'
    }else{
-   status.textContent='Comprobando el récord del canal…'
+   status.textContent='Checking your channel record…'
    post('/score',{cardId:load(cardKey,null),access:postAccess,instance:sdk.instanceId,report:{
      mode:"Control",brake,gas,day,count,score:points,accuracy:parseInt(accuracy),combo:maxCombo,marks,inputs:[...usedInputs]
    }}).then(({updated,skipped,cardId,best})=>{
@@ -265,56 +252,36 @@ function results(record){
        save(published,Math.max(load(published,-1),best??score))
        if(cardId)save(cardKey,cardId)
      }
-     if(skipped){status.textContent='Tu récord del canal se mantiene.';return}
-     status.textContent=updated?'Tarjeta del canal actualizada.':'Resultado publicado en el canal.'
-     btn.textContent='COMPARTIR EN OTRO CHAT'
-   }).catch(()=>{status.textContent='No se pudo publicar. Comprueba los permisos del bot o comparte manualmente.'})
+     if(skipped){status.textContent='Your channel record still stands.';return}
+     status.textContent=updated?'Channel record updated.':'Record posted to the channel.'
+   }).catch(()=>{status.textContent='Could not post your record. Check the bot permissions and try again.'})
    }
- }
- function fallback(){
-   manual.hidden=false;manual.value=message;manual.focus();manual.select()
-   feedback.textContent='Copia el resultado y pégalo en el chat.'
- }
- $('copy').onclick=async()=>{
-   try{await navigator.clipboard.writeText(message);feedback.textContent='Copiado. Pégalo en el chat.'}catch{fallback()}
- }
- btn.onclick=async()=>{
-   btn.disabled=true;feedback.textContent=''
-   try{
-     if(sdk){
-       const result=await sdk.commands.shareLink({message})
-       feedback.textContent=result.didSendMessage?'Resultado enviado.':result.didCopyLink?'Enlace copiado. Para copiar también los puntos, pulsa Copiar.':result.success?'Compartido.':'Envío cancelado.'
-     }else if(navigator.share){
-       await navigator.share({text:message,url:location.origin+'/'})
-     }else await $('copy').onclick()
-   }catch(e){if(e.name!=='AbortError')fallback()}
-   finally{btn.disabled=false}
  }
  $('again').onclick=begin;$('end').onclick=()=>dlg.close()
 }
 function show(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal()}
 dlg.onclose=()=>{cal=null;if(mode==='idle')reset()}
 $('setup').onclick=()=>{
- pause();show('<small class="hot">Configuración</small><h2>PEDALES</h2><p>Conecta el simulador antes de abrir el juego. Pulsa un botón del volante y mueve los pedales. Después suelta ambos y deja el volante quieto.</p><div id="live"></div><button id="cal" class="primary full">CALIBRAR</button><button class="full" id="clear">Borrar calibración</button><button class="full" id="close">Cerrar</button>')
+ pause();show('<small class="hot">Settings</small><h2>PEDALS</h2><p>Connect your sim pedals before opening the game. Press a wheel button and move the pedals. Release both and keep the wheel still.</p><div id="live"></div><button id="cal" class="primary full">CALIBRATE</button><button class="full" id="clear">Clear calibration</button><button class="full" id="close">Close</button>')
  $('clear').onclick=()=>{map=null;save('map',null);dlg.close()};$('close').onclick=()=>dlg.close()
  $('cal').onclick=()=>{cal={i:0,rest:pads(),data:[],max:0};step()}
 }
 function step(){
- show('<small class="hot">Calibración 0'+(cal.i+1)+' / 02</small><h2>'+(cal.i?'ACELERADOR':'FRENO')+'</h2><p>Pisa a fondo solo este pedal y vuelve a soltarlo. Mantén el volante quieto.</p><div id="info">Esperando movimiento…</div><div class="bar hot"><div id="travel"></div></div><button id="next" disabled class="full primary">'+(cal.i?'GUARDAR':'SIGUIENTE')+'</button><button class="full" id="abort">Cancelar</button>')
+ show('<small class="hot">Calibration 0'+(cal.i+1)+' / 02</small><h2>'+(cal.i?'THROTTLE':'BRAKE')+'</h2><p>Fully press this pedal, then release it. Keep the wheel still.</p><div id="info">Waiting for input…</div><div class="bar hot"><div id="travel"></div></div><button id="next" disabled class="full primary">'+(cal.i?'SAVE':'NEXT')+'</button><button class="full" id="abort">Cancel</button>')
  $('abort').onclick=()=>dlg.close()
  $('next').onclick=()=>{cal.data.push(cal.pick);if(cal.i===0){cal.i++;cal.max=0;cal.pick=null;step()}else{map=cal.data;save('map',map);dlg.close();if(mode==="idle")reset()}}
 }
 function inputs(){
  let a=pads(),ks=Object.keys(a)
  if($('live')&&dlg.open){
- $('live').textContent=ks.length?[...new Set(ks.map(k=>k.split('|')[0]))].join('\n')+'\n'+ks.filter(k=>k.includes('|E')).map(k=>k.split('|')[1]+' '+a[k].toFixed(2)).join('  '):'Sin señal. En Windows comprueba joy.cpl y abre el archivo en Chrome o Edge.'
+ $('live').textContent=ks.length?[...new Set(ks.map(k=>k.split('|')[0]))].join('\n')+'\n'+ks.filter(k=>k.includes('|E')).map(k=>k.split('|')[1]+' '+a[k].toFixed(2)).join('  '):'No signal. On Windows, check joy.cpl and open in Chrome or Edge.'
  $('cal').disabled=!ks.length
  }
  if(cal&&dlg.open){
  for(let k of ks){let r=cal.rest[k],d=a[k]-r;if(Math.abs(d)>cal.max){cal.max=Math.abs(d);cal.pick={k,r,d}}}
  if(cal.max>.18){
  let {k,r,d}=cal.pick,frac=Math.abs((a[k]-r)/d),same=cal.i&&k===cal.data[0].k&&d*cal.data[0].d>0
- $('travel').style.width=100*clamp(frac)+'%';$('info').textContent=same?'Mismo pedal. Cancela y repite.':k.split('|')[1]+' · '+(frac<.09?'Listo':'Suelta el pedal')
+ $('travel').style.width=100*clamp(frac)+'%';$('info').textContent=same?'Same pedal. Cancel and try again.':k.split('|')[1]+' · '+(frac<.09?'Ready':'Release the pedal')
  $('next').disabled=same||!(frac<.09)
  }}
  const id=[...standardPads].find(id=>id+'|B6' in a&&id+'|B7' in a)
@@ -324,10 +291,10 @@ function inputs(){
  if(source&&source!==next&&mode==='run')pause()
  source=next;connected=!!binding
  const name=binding&&standardPads.has(binding[0].k.split('|')[0])?'Mando':'Pedales'
- const status=connected?'● '+name+' · conectado':tactile?'● Control táctil':ks.length?'● Calibración pendiente':'● Sin conexión'
+ const status=connected?'● '+(name==='Mando'?'Controller':'Pedals')+' · connected':tactile?'● Touch controls':ks.length?'● Calibration needed':'● Disconnected'
  if($('status').textContent!==status){
    $('status').textContent=status
-   $('device').textContent=connected?(calibrated?'Calibración activa':'LT para frenar · RT para acelerar'):tactile?'Desliza desde el pedal. Levanta el dedo para soltar.':ks.length?'Calibra ambos pedales para empezar.':'Conecta tus pedales o pulsa un botón del mando.'
+   $('device').textContent=connected?(calibrated?'Calibration active':'LT: brake · RT: throttle'):tactile?'Swipe from the pedal. Lift to release.':ks.length?'Calibrate both pedals to start.':'Connect pedals or press a controller button.'
  }
  $('start').disabled=!connected&&!tactile
  if($('again'))$('again').disabled=$('start').disabled
@@ -368,7 +335,7 @@ function draw(){
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c.width,c.height);ctx.setTransform(s*d,0,0,s*d,(w-440*s)*d/2,0)
  label('♥ '.repeat(lives).trim(),67,27,26,'#ff485a')
  label('×'+multiplier(),220,25,26,lime,'900 italic')
- label('NIVEL '+task.level,365,26,16,white)
+ label('LEVEL '+task.level,365,26,16,white)
  for(let i=0;i<5;i++)rect(157+i*26,47,22,5,2,combo>=20||i<combo%5?lime:'#373c48')
  const [lane,v]=target(),range=base-top
  const active=mode==='run'&&(phase==='aim'||phase==='track')
@@ -377,16 +344,16 @@ function draw(){
  const time={aim:task.time,track:task.duration,lift:task.liftTime,ready:2}[phase]
  let title,sub='',color=white
  if(mode==='idle'){
-   title=connected||tactile?'ALINEA LA PRESIÓN':'CONECTA TU EQUIPO'
-   sub=connected?'Prueba los pedales antes de jugar':tactile?'Desliza desde el pedal hacia arriba':"Conecta pedales o mando y pulsa un botón"
- }else if(mode==='pause'){title='PAUSA';sub=connected||tactile?'Pulsa continuar':'Vuelve a conectar el dispositivo'}
- else if(phase==='ready'){title='PREPÁRATE  ·  '+Math.ceil(2-elapsed);sub='Suelta ambos pedales'}
- else if(phase==='feedback'){title=feedback;color=feedback==='CHOQUE'?colors[0]:lime;sub=feedback==='CHOQUE'?'−1 VIDA':'Siguiente objetivo'}
- else if(phase==='lift'){title='SUELTA  ↓';color=lime;sub='Vuelve al 0 %'}
+   title=connected||tactile?'MATCH THE PRESSURE':'CONNECT YOUR DEVICE'
+   sub=connected?'Test the pedals before playing':tactile?'Swipe up from the pedal':"Connect pedals or a controller"
+ }else if(mode==='pause'){title='PAUSE';sub=connected||tactile?'Press resume':'Reconnect your device'}
+ else if(phase==='ready'){title='GET READY  ·  '+Math.ceil(2-elapsed);sub='Release both pedals'}
+ else if(phase==='feedback'){title=feedback;color=feedback==='CRASH'?colors[0]:lime;sub=feedback==='CRASH'?'−1 LIFE':'Next target'}
+ else if(phase==='lift'){title='RELEASE  ↓';color=lime;sub='Return to 0%'}
  else{
-   const action=phase==='aim'?'ALINEA':task.kind==='HOLD'?'MANTÉN':task.kind==='BUILD'||lane===1&&task.kind==='SWITCH'?'SUBE ↑':'BAJA ↓'
+   const action=phase==='aim'?'MATCH':task.kind==='HOLD'?'HOLD':task.kind==='BUILD'||lane===1&&task.kind==='SWITCH'?'BUILD ↑':'RELEASE ↓'
    title=task.kind+'   /   '+action+'   '+pct(v)
-   sub=(lane?'ACELERADOR':'FRENO')+'    ·    '+Math.max(0,time-elapsed).toFixed(1)+' s    ·    ±'+pct(task.margin)
+   sub=(lane?'THROTTLE':'BRAKE')+'    ·    '+Math.max(0,time-elapsed).toFixed(1)+' s    ·    ±'+pct(task.margin)
    color=accent
  }
  label(title,220,79,23,color,'900 italic')
@@ -437,7 +404,7 @@ function draw(){
      }
      pedal(x,base+159-77*amount,l)
    }else pedal(x,base+91,l)
-   label(l?'ACELERADOR':'FRENO',x,H-15,16,col,'900 italic')
+   label(l?'THROTTLE':'BRAKE',x,H-15,16,col,'900 italic')
  }
 }
 function frame(){
@@ -459,6 +426,6 @@ function frame(){
 for(let l=0;l<2;l++)$('m'+l).style.background=colors[l]
 reset();draw()
 $('start').disabled=true;$('setup').disabled=true
-Promise.race([connect(),new Promise((_,reject)=>setTimeout(reject,20000))]).catch(()=>{profile='Sin conexión · local'}).finally(()=>{
+Promise.race([connect(),new Promise((_,reject)=>setTimeout(reject,20000))]).catch(()=>{profile='Disconnected · local'}).finally(()=>{
  $('setup').disabled=false;reset();frame()
 })
