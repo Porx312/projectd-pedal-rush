@@ -1,5 +1,5 @@
 import {createPublicKey, verify} from 'node:crypto'
-import {bot, enableChannel, ensureBotSetup} from './discord-bot.js'
+import {bot, channelCard, ensureBotSetup} from './discord-bot.js'
 const {CLIENT_ID: id, DISCORD_BOT_TOKEN: token} = process.env
 export {playButton, ensureBotSetup} from './discord-bot.js'
 let key
@@ -34,20 +34,13 @@ export async function interactions(req, send) {
     if (event.type === 1) return send(200, {type: 1})
     if (event.application_id !== id) return send(403)
     const play = event.type === 3 && event.data?.component_type === 2 && event.data?.custom_id === 'pedal:play'
-    const launch = event.type === 2 && event.data?.type === 4
-    const slash = event.type === 2 && event.data?.type === 1 && event.data?.name === 'pedalrush'
-    if (play || launch) return send(200, {type: 12})
-    if (!slash) return send(400)
+    const command = event.type === 2 ? event.data : null
+    const cardCommand = command && command.name === 'pedalrush' && (command.type === 1 || command.type === 4)
+    if (play || (command?.type === 4 && command.name !== 'pedalrush')) return send(200, {type: 12})
+    if (!cardCommand) return send(400)
     if (!event.guild_id || !/^\d{15,22}$/.test(event.channel_id || ''))
       return reply(send, 'Use /pedalrush in a server channel.')
-    try {
-      await ensureBotSetup()
-      await enableChannel(event.channel_id)
-    } catch (error) {
-      return reply(send, error.status === 403
-        ? 'I need permission to view this channel, send messages and embed links.'
-        : 'Pedal Rush could not be enabled in this channel. Try again.')
-    }
-    return send(200, {type: 12})
+    ensureBotSetup().catch(() => {})
+    return send(200, {type: 4, data: channelCard()})
   } catch { return send(503) }
 }

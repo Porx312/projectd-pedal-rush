@@ -217,7 +217,7 @@ $('help').onclick=()=>{
  <p><b>HIT</b> · Reach the target and release when prompted.<br><b>HOLD</b> · Hold the pressure for 2 seconds.<br><b>RELEASE</b> · Follow the falling target.<br><b>BUILD</b> · Follow the rising target.<br><b>SWITCH</b> · Release the brake and build throttle.</p>
  <p>You have 0.3 s to correct your pressure while tracking. Release both controls at the end. Three crashes end the run.</p>
  <p>Perfect +100 · Great +75 · Good +50. Every 5 consecutive hits increases your multiplier up to ×5.</p>
- <p>In a server channel, type <b>/pedalrush</b> to enable the bot there. After each finished run the bot posts the result and a Play now button in that channel only.</p>
+ <p>In a server channel, type <b>/pedalrush</b>. The bot posts a card with Play now in that channel only. After each finished run it updates the result on that card.</p>
  <p>Local best today · ${infiniteBest()} pts</p><button class="full primary" id="close">Got it</button>`)
  $('close').onclick=()=>dlg.close()
  loadLaunchAdmin()
@@ -333,7 +333,9 @@ function results(record){
    }).catch(err=>{
      status.textContent=err.error==='channel_required'
        ?'Run /pedalrush in this channel first. The bot only posts results there.'
-       :'Could not post your record. Check the bot permissions and try again.'
+       :err.error==='bot_missing'
+         ?'The bot cannot post in this channel. Reinstall Pedal Rush with bot permissions and try again.'
+         :'Could not post your record. Check the bot permissions and try again.'
    })
  }
  $('again').onclick=begin;$('end').onclick=()=>dlg.close()

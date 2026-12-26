@@ -1,5 +1,5 @@
 // Server only. Results post only in a guild channel enabled with /pedalrush.
-import {channelEnabled, ensureBotSetup, playButton} from './discord-bot.js'
+import {botCanUseChannel, channelEnabled, ensureBotSetup, playButton} from './discord-bot.js'
 import {createHash} from 'node:crypto'
 const {CLIENT_ID, DISCORD_BOT_TOKEN} = process.env
 const icons = {Pedales: '🏎️', Mando: '🎮', 'Táctil': '📱'}
@@ -41,7 +41,12 @@ export async function publish({report: r, instance, access, cardId}, send) {
     if (active.application_id !== CLIENT_ID || active.instance_id !== instance ||
       active.location?.kind !== 'gc' || !active.location.guild_id || !active.users?.includes(user.id) ||
       !/^\d{15,22}$/.test(channel)) return send(403)
-    if (!await channelEnabled(channel)) return send(403, {error: 'channel_required'})
+    try { await botCanUseChannel(channel) }
+    catch { return send(403, {error: 'bot_missing'}) }
+    let enabled = false
+    try { enabled = await channelEnabled(channel) }
+    catch { return send(403, {error: 'bot_missing'}) }
+    if (!enabled) return send(403, {error: 'channel_required'})
     const path = '/channels/' + channel + '/messages'
     const now = Date.now(), date = ts => new Date(ts).toISOString().slice(0, 10)
     const day = r.day
@@ -91,7 +96,7 @@ export async function publish({report: r, instance, access, cardId}, send) {
       const payload = {embeds: [embed], components: [playButton], allowed_mentions: {parse: []}}
       const written = prior ? await request(path + '/' + prior.id, 'PATCH', payload)
         : await request(path, 'POST', {
-          ...payload, flags: 4096, enforce_nonce: true,
+          ...payload, enforce_nonce: true,
           nonce: createHash('sha256').update(channel + title).digest('hex').slice(0, 24)
         })
       if (cards.size >= 256) cards.delete(cards.keys().next().value)
@@ -99,6 +104,7 @@ export async function publish({report: r, instance, access, cardId}, send) {
       return send(200, {updated: Boolean(prior), best: Math.max(previous || 0, r.score), cardId: written.id, posted: true})
     })
   } catch (err) {
-    return send([401, 403, 404, 429].includes(err.status) ? err.status : 502)
+    const status = [401, 403, 404, 429].includes(err.status) ? err.status : 502
+    return send(status, status === 403 ? {error: 'bot_missing'} : {})
   }
 }

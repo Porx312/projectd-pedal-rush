@@ -6,7 +6,7 @@ export const channelMark = 'Pedal Rush · channel'
 const command = {
   name: 'pedalrush',
   type: 1,
-  description: 'Enable Pedal Rush in this channel and play',
+  description: 'Post the Pedal Rush card in this channel',
   integration_types: [0],
   contexts: [0]
 }
@@ -24,7 +24,8 @@ export async function bot(path, method = 'GET', body) {
 }
 
 export function pedalMessage(message) {
-  return message?.author?.id === CLIENT_ID && (
+  const fromApp = message?.author?.id === CLIENT_ID || message?.application_id === CLIENT_ID
+  return fromApp && (
     message.embeds?.[0]?.footer?.text === channelMark ||
     String(message.embeds?.[0]?.title || '').startsWith('Pedal Rush')
   )
@@ -44,6 +45,11 @@ export async function channelEnabled(channel) {
     before = '&before=' + recent.at(-1).id
   }
   return false
+}
+
+export async function botCanUseChannel(channel) {
+  const info = await bot('/channels/' + channel)
+  return Boolean(info?.id === channel)
 }
 
 export function channelCard() {
@@ -79,7 +85,8 @@ export async function ensureBotSetup() {
     await bot('/applications/@me', 'PATCH', {interactions_endpoint_url: interactionsUrl})
   const commands = await bot('/applications/' + CLIENT_ID + '/commands')
   const current = Array.isArray(commands) ? commands.find(item => item.type === 1 && item.name === command.name) : null
-  if (!current || current.description !== command.description)
+  if (!current || current.description !== command.description ||
+    !current.integration_types?.includes(0) || !current.contexts?.includes(0))
     await bot('/applications/' + CLIENT_ID + '/commands', 'POST', command)
   readyAt = Date.now()
   return true
