@@ -3,6 +3,7 @@ import { publish } from './discord-results.js'
 import { launchAdmin } from './discord-admin.js'
 import { adminWeb } from './discord-admin-web.js'
 import { inspectApp, publicApp } from './discord-setup.js'
+import { ensureBotSetup } from './discord-bot.js'
 import { randomUUID } from 'node:crypto'
 
 const { CLIENT_ID, CLIENT_SECRET } = process.env
@@ -36,6 +37,7 @@ export default async function handler(req, res) {
       try { setup = inspectApp(await publicApp(id)) }
       catch { setup = null }
     }
+    if (process.env.DISCORD_BOT_TOKEN) await ensureBotSetup().catch(() => {})
     return send(200, { id, persistent, autoResults: Boolean(process.env.DISCORD_BOT_TOKEN), setup })
   }
   if (req.method !== 'POST') return send(405)

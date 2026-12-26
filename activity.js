@@ -3,8 +3,9 @@ document.documentElement.classList.toggle('discord-embedded',new URLSearchParams
 let postAccess,adminAccess,sdk,session, discordConnection='connecting', personal=0, prefix='demo-',profile='Local practice'
 async function post(path,data){
  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
- if(!r.ok)throw Error('Discord')
- return r.json()
+ const body=await r.json().catch(()=>({}))
+ if(!r.ok)throw Object.assign(Error('Discord'),{status:r.status,error:body.error})
+ return body
 }
 async function connect(){
  const {id,autoResults}=await (await fetch('/config')).json()
@@ -216,7 +217,7 @@ $('help').onclick=()=>{
  <p><b>HIT</b> · Reach the target and release when prompted.<br><b>HOLD</b> · Hold the pressure for 2 seconds.<br><b>RELEASE</b> · Follow the falling target.<br><b>BUILD</b> · Follow the rising target.<br><b>SWITCH</b> · Release the brake and build throttle.</p>
  <p>You have 0.3 s to correct your pressure while tracking. Release both controls at the end. Three crashes end the run.</p>
  <p>Perfect +100 · Great +75 · Good +50. Every 5 consecutive hits increases your multiplier up to ×5.</p>
- <p>In Discord, your first daily score and new personal records are posted to the current channel automatically.</p>
+ <p>In a server channel, type <b>/pedalrush</b> to enable the bot there. After each finished run the bot posts the result and a Play now button in that channel only.</p>
  <p>Local best today · ${infiniteBest()} pts</p><button class="full primary" id="close">Got it</button>`)
  $('close').onclick=()=>dlg.close()
  loadLaunchAdmin()
@@ -320,21 +321,20 @@ function results(record){
    const status=$('posted')
    const published=prefix+'posted-'+sdk.channelId+'-'+day,score=points
    const cardKey='rush-card-'+sdk.channelId+'-'+day
-   if(sdk.channelId&&score<=load(published,-1)){
-     status.textContent='Your channel record still stands.'
-   }else{
-   status.textContent='Checking your channel record…'
+   status.textContent='Posting your result to the channel…'
    post('/score',{cardId:load(cardKey,null),access:postAccess,instance:sdk.instanceId,report:{
      mode:"Control",brake,gas,day,count,score:points,accuracy:parseInt(accuracy),combo:maxCombo,marks,inputs:[...usedInputs]
-   }}).then(({updated,skipped,cardId,best})=>{
+   }}).then(({updated,cardId,best})=>{
      if(sdk.channelId){
        save(published,Math.max(load(published,-1),best??score))
        if(cardId)save(cardKey,cardId)
      }
-     if(skipped){status.textContent='Your channel record still stands.';return}
-     status.textContent=updated?'Channel record updated.':'Record posted to the channel.'
-   }).catch(()=>{status.textContent='Could not post your record. Check the bot permissions and try again.'})
-   }
+     status.textContent=updated?'Channel results updated. Play now is ready in Discord.':'Result posted to the channel. Play now is ready in Discord.'
+   }).catch(err=>{
+     status.textContent=err.error==='channel_required'
+       ?'Run /pedalrush in this channel first. The bot only posts results there.'
+       :'Could not post your record. Check the bot permissions and try again.'
+   })
  }
  $('again').onclick=begin;$('end').onclick=()=>dlg.close()
 }
