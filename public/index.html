@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pedal Rush • Project.D</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#f5f7fb;background:radial-gradient(ellipse at 50% 40%,#202634,transparent 70%),#0b0d12;font:15px Arial,sans-serif;height:100dvh;display:flex;flex-direction:column;user-select:none;color-scheme:dark}
@@ -33,18 +33,25 @@ aside button.full{margin:0;font-size:14px;height:44px;padding:4px}aside button.p
 canvas{flex:1;height:0}#daily{font-size:10px;letter-spacing:0}
 }
 @media(max-height:530px) and (orientation:landscape){main{display:grid;width:100%;grid-template-columns:1fr 44% 1fr}aside,.stats{flex-direction:column}.stats{flex-direction:row}header{padding:2px 12px}}
-@media(max-width:370px){#wide{display:none}h1{font-size:15px}.stats{gap:6px}.stats b,#score{font-size:18px}.tag{font-size:9px}}</style>
-<header><strong>PROJECT<i>.D</i></strong><span id="who">Conectando…</span><div class="row"><button id="help">Cómo jugar</button><button id="sound">♪ ON</button><button id="wide" aria-label="Pantalla completa">⛶</button></div></header>
+@media(max-width:370px){#wide{display:none}h1{font-size:15px}.stats{gap:6px}.stats b,#score{font-size:18px}.tag{font-size:9px}}
+/* Discord's mobile chrome overlaps the iframe. Reserve its top control area. */
+.discord-embedded body::before{content:'';display:block;flex:0 0 max(50px,env(safe-area-inset-top));background:#0b0d12}
+.discord-embedded header{flex-shrink:0}
+.discord-embedded dialog{max-height:calc(100dvh - 80px);margin-top:max(56px,env(safe-area-inset-top))}
+@media(min-width:851px) and (min-height:531px){.discord-embedded body::before{flex-basis:44px}}
+@media(max-width:850px){header strong{flex-shrink:0}header .row{gap:5px}header button{padding:7px 8px}main{overflow:hidden}canvas{min-height:120px}}
+</style>
+<header><strong>PROJECT<i>.D</i></strong><span id="who">Connecting…</span><div class="row"><button id="help">How to play</button><button id="sound">♪ ON</button><button id="wide" aria-label="Fullscreen">⛶</button></div></header>
 <main><aside><div><div class="tag hot" id="daily"></div><h1>PEDAL<br> <i>RUSH</i></h1></div>
-<div><div class="tag">Puntos</div><div id="score">000000</div></div>
-<div class="row stats"><div><div class="tag">Combo</div><b id="combo">×0</b></div><div><div class="tag">Precisión</div><b id="acc">—</b></div></div>
-<div class="desktop"><hr><div class="row"><span class="tag">Mejor de hoy</span><strong id="best">0</strong></div></div></aside>
-<canvas id="road" aria-label="Freno a la izquierda, acelerador a la derecha"></canvas>
+<div><div class="tag">Score</div><div id="score">000000</div></div>
+<div class="row stats"><div><div class="tag">Combo</div><b id="combo">×0</b></div><div><div class="tag">Accuracy</div><b id="acc">—</b></div></div>
+<div class="desktop"><hr><div class="row"><span class="tag">Daily best</span><strong id="best">0</strong></div></div></aside>
+<canvas id="road" aria-label="Brake on the left, throttle on the right"></canvas>
 <aside><div class="desktop"><div id="status" class="tag hot"></div><p id="device"></p>
-<div class="row"><small>Freno</small><b id="v0">0%</b></div><div class="bar"><div id="m0"></div></div>
-<div class="row"><small>Acelerador</small><b id="v1">0%</b></div><div class="bar"><div id="m1"></div></div><hr>
-<div class="guide"><p><b>HIT</b> · Alcanza la presión y suelta.</p><p><b>HOLD</b> · Mantén durante 2 s.</p><p><b>RELEASE</b> · Sigue la bajada.</p><p><b>BUILD</b> · Sigue la subida.</p><p><b>SWITCH</b> · Pasa del freno al gas.</p></div></div>
-<button class="full primary" id="start">JUGAR ▸</button><div id="hold"></div>
-<button class="full" id="setup">Calibrar pedales</button></aside></main>
-<footer><span>3 vidas &nbsp; / &nbsp; Intentos ilimitados</span><span>Mantén el gas 1 s para empezar</span></footer>
-<dialog id="modal"></dialog><script src="/app.js?v=8ced81065bdf93ef"></script></html>
+<div class="row"><small>Brake</small><b id="v0">0%</b></div><div class="bar"><div id="m0"></div></div>
+<div class="row"><small>Throttle</small><b id="v1">0%</b></div><div class="bar"><div id="m1"></div></div><hr>
+<div class="guide"><p><b>HIT</b> · Reach the target and release.</p><p><b>HOLD</b> · Hold for 2 seconds.</p><p><b>RELEASE</b> · Follow the falling target.</p><p><b>BUILD</b> · Follow the rising target.</p><p><b>SWITCH</b> · Transfer brake to throttle.</p></div></div>
+<button class="full primary" id="start">PLAY ▸</button><div id="hold"></div>
+<button class="full" id="setup">Calibrate pedals</button></aside></main>
+<footer><span>3 lives &nbsp; / &nbsp; Unlimited attempts</span><span>Hold throttle for 1 s to start</span></footer>
+<dialog id="modal"></dialog><script src="/app.js?v=ec975a82bec04b73"></script></html>
