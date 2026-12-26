@@ -2,6 +2,7 @@ import { interactions } from './discord-interactions.js'
 import { publish } from './discord-results.js'
 import { launchAdmin } from './discord-admin.js'
 import { adminWeb } from './discord-admin-web.js'
+import { inspectApp, publicApp } from './discord-setup.js'
 import { randomUUID } from 'node:crypto'
 
 const { CLIENT_ID, CLIENT_SECRET } = process.env
@@ -29,7 +30,13 @@ export default async function handler(req, res) {
   if (['admin','admin-login','admin-callback','admin-logout'].includes(action)) return adminWeb(req,res,action)
   if (action === 'interactions') return interactions(req,send)
   if (action === 'config') {
-    return send(200, { id: CLIENT_ID && CLIENT_SECRET ? CLIENT_ID : null, persistent, autoResults: Boolean(process.env.DISCORD_BOT_TOKEN) })
+    const id = CLIENT_ID && CLIENT_SECRET ? CLIENT_ID : null
+    let setup = null
+    if (id) {
+      try { setup = inspectApp(await publicApp(id)) }
+      catch { setup = null }
+    }
+    return send(200, { id, persistent, autoResults: Boolean(process.env.DISCORD_BOT_TOKEN), setup })
   }
   if (req.method !== 'POST') return send(405)
   if (!req.headers['content-type']?.startsWith('application/json')) return send(415)

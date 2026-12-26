@@ -42,7 +42,11 @@ function unseal(value){
 const statusText={
  ready:'The default Discord launch handler is registered. Activate the custom handler to manage game invitations.',
  active:'Custom launch is enabled. Reopen Pedal Rush in Discord to test it.',
- command_missing:'Discord did not provide a unique Activity launch command. Check that Activities are enabled in the Developer Portal.',
+ command_missing:'Discord did not provide a unique Activity launch command. Enable Activities in the Developer Portal, map / to projectd-pedal-rush.vercel.app, then refresh.',
+ activity_disabled:'Activities are not enabled yet. In the Developer Portal add the URL mapping / → projectd-pedal-rush.vercel.app and turn on Activities.',
+ contexts_required:'Launch is not available for both server install and user install. Enable it for guilds, DMs, and private channels.',
+ install_required:'Pedal Rush must support Guild Install and User Install, both with applications.commands.',
+ guild_bot_required:'Guild Install is missing the bot scope or the channel permissions needed to post scores. User Install stays on applications.commands. Reinstall the app in each server after this change.',
  endpoint_required:'Set the Interactions Endpoint URL to https://projectd-pedal-rush.vercel.app/interactions in the Discord Developer Portal.',
  unknown_handler:'Discord returned an unexpected launch handler. No setting was changed.',
  not_owner:'Sign in with the Discord account that owns this application, not just the server administrator.',
@@ -52,20 +56,24 @@ const statusText={
  unavailable:'The Discord API could not be reached. Try again.',
  unverified:'The update could not be verified. Refresh to check the actual setting.'
 }
+const signedStates=['ready','active','endpoint_required','command_missing','unknown_handler','activity_disabled','contexts_required','install_required','guild_bot_required','unverified']
 function page(res,state,status=200){
  const nonce=randomBytes(18).toString('base64')
  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
  res.setHeader('Content-Type','text/html; charset=utf-8')
- const signedIn=Object.hasOwn(statusText,state)
+ const signedIn=signedStates.includes(state)
  const message=signedIn?statusText[state]:({
   login:'Sign in with Discord to verify that you own Pedal Rush. No bot token is required.',
   denied:'Discord authorization was not completed. Try signing in again.',
   expired:'The login request expired. Start a new sign-in.',
   login_failed:'Discord could not complete sign-in. Verify the redirect URL in the Developer Portal.'
  })[state]||statusText.unavailable
- const action=state==='ready'?'<button id="activate">Activate custom launch</button>':''
- const signin=['ready','active','endpoint_required','command_missing','unknown_handler'].includes(state)?'<a href="/admin/logout">Sign out</a>':'<a class="button" href="/admin/login">Sign in with Discord</a>'
- const script=state==='ready'?'<script nonce="'+nonce+'">let pending=false;const b=document.getElementById("activate"),s=document.getElementById("status");b.onclick=async()=>{if(!pending){pending=true;b.textContent="Confirm activation";s.textContent="Confirm the change for all servers.";return;}b.disabled=true;b.textContent="Activating…";try{const r=await fetch("/admin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operation:"activate"})});const d=await r.json();if(r.ok&&d.state==="active"){location.reload();return;}s.textContent="The change could not be verified. Refresh to check the setting."; }catch{s.textContent="Connection error. Refresh to check the setting.";}b.textContent="Activate custom launch";b.disabled=false;pending=false;};</script>':''
+ const action=state==='ready'?'<button id="activate" data-op="activate">Activate custom launch</button>'
+  :state==='contexts_required'?'<button id="activate" data-op="repair">Enable Launch in servers and your account</button>'
+  :state==='install_required'||state==='guild_bot_required'?'<button id="activate" data-op="install">Apply Guild and User install settings</button>'
+  :''
+ const signin=signedIn?'<a href="/admin/logout">Sign out</a>':'<a class="button" href="/admin/login">Sign in with Discord</a>'
+ const script=action?'<script nonce="'+nonce+'">let pending=false;const b=document.getElementById("activate"),s=document.getElementById("status"),op=b.dataset.op,idle=b.textContent;b.onclick=async()=>{if(!pending){pending=true;b.textContent="Confirm";s.textContent="Confirm this change for Pedal Rush.";return;}b.disabled=true;b.textContent="Saving…";try{const r=await fetch("/admin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operation:op})});const d=await r.json();if(r.ok&&d.state&&d.state!=="unverified"){location.reload();return;}s.textContent="The change could not be verified. Refresh to check the setting."; }catch{s.textContent="Connection error. Refresh to check the setting.";}b.textContent=idle;b.disabled=false;pending=false;};</script>':''
  return res.status(status).end('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pedal Rush · Launch settings</title><style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:#0b0d12;color:#f5f7fb;font:15px Arial,sans-serif;display:grid;place-items:center;padding:24px}main{width:min(440px,100%);background:#141820;border:1px solid #393f49;border-radius:20px;padding:24px}small{color:#c2ff39;font-weight:bold;letter-spacing:1px}h1{font-size:30px;font-style:italic;letter-spacing:-1px;margin:12px 0 20px}p{color:#bdc6d6;line-height:1.55;overflow-wrap:anywhere}button,.button{display:block;width:100%;border:0;border-radius:10px;background:#c2ff39;color:#11170a;padding:15px;text-align:center;font:bold 16px Arial;cursor:pointer;text-decoration:none;margin:18px 0}button:disabled{opacity:.6}a{color:#bdc6d6;display:block;margin-top:16px}</style><main><small>PROJECT.D · PEDAL RUSH</small><h1>Launch settings</h1><p id="status">'+message+'</p>'+action+signin+'</main>'+script+'</html>')
 }
 function redirect(res,url){res.setHeader('Location',url);return res.status(302).end()}
@@ -119,8 +127,8 @@ export async function adminWeb(req,res,action){
  if(req.method==='POST'){
   if(req.headers.origin!==origin||!req.headers['content-type']?.startsWith('application/json'))return res.status(403).json({state:'invalid_session'})
   if(!access)return res.status(401).json({state:'invalid_session'})
-  if(req.body?.operation!=='activate')return res.status(400).json({state:'unavailable'})
-  const result=await check(access,'activate')
+  if(!['activate','repair','install'].includes(req.body?.operation))return res.status(400).json({state:'unavailable'})
+  const result=await check(access,req.body.operation)
   return res.status(result.status).json({state:result.state})
  }
  return res.status(405).end()
