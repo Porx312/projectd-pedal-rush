@@ -58,10 +58,14 @@ function spawn(){
  if(level>=7)pool.push('SWITCH')
  const kind=level<=3?pool[count]:level===4?'BUILD':level===7?'SWITCH':pool[Math.floor(random()*pool.length)]
  const lane=kind==='SWITCH'?0:random()<.5?0:1
- const start=kind==='BUILD'?.2+Math.floor(random()*4)*.05:kind==='HIT'?.35+Math.floor(random()*10)*.05:.6+Math.floor(random()*8)*.05
- const time=Math.max(.6,2-.066*count)
+ // One-percent steps, with enough travel for a moving target.
+ const roll=(low,high)=>(low+Math.floor(random()*(high-low+1)))/100
+ const start=level===1?.50:kind==='BUILD'?roll(1,70):kind==='HIT'||kind==='HOLD'?roll(1,100):roll(30,100)
+ const finish=kind==='BUILD'?roll(Math.round(start*100)+30,100):kind==='SWITCH'?roll(30,100):0
+ const time=level===1?3.5:Math.max(.6,2-.066*(count-1))
+ const margin=level===1?.20:Math.max(.04,Math.round(15-.53*(count-1))/100)
  const duration=kind==='HIT'?.1:kind==='HOLD'?2:(1.6+random()*1.25)*(1-.4*d)*(kind==='SWITCH'?1.65:1)
- task={level,kind,lane,start,time,duration,margin:Math.max(.04,Math.round(15-.53*count)/100),error:0,weight:0,out:0,lock:0}
+ task={level,kind,lane,start,time,duration,finish,margin,liftTime:level===1?1.5:.85,error:0,weight:0,out:0,lock:0}
  enter('aim')
 }
 function reset(){
@@ -75,8 +79,8 @@ function reset(){
 function target(){
  const {kind,start,lane,duration}=task
  const f=phase==='track'?clamp(elapsed/duration):0
- if(kind==='SWITCH'&&f>.5)return [1,.8*(2*f-1)]
- const v=kind==='SWITCH'?start*(1-2*f):kind==='BUILD'?start+(.9-start)*f:kind==='RELEASE'?start*(1-f):start
+ if(kind==='SWITCH'&&f>.5)return [1,task.finish*(2*f-1)]
+ const v=kind==='SWITCH'?start*(1-2*f):kind==='BUILD'?start+(task.finish-start)*f:kind==='RELEASE'?start*(1-f):start
  return [lane,v]
 }
 function judge(miss){
@@ -97,18 +101,23 @@ function judge(miss){
   results(points>infiniteBest())
  }
 }
+// A low target still requires real pressure, even if its tolerance includes zero.
+function onTarget(l,v){
+ const needsPressure=phase==='aim'||task.kind==='HOLD'||task.kind==='BUILD'
+ return (!needsPressure||values[l]>=.005)&&Math.max(Math.abs(values[l]-v),values[1-l])<=task.margin+1e-8
+}
 function play(dt){
  elapsed+=dt
  if(phase==='ready'){if(elapsed>=2)enter('aim');return}
  if(phase==='feedback'){if(elapsed>=.65)spawn();return}
  if(phase==='lift'){
-   if(Math.max(...values)<=.07)judge(false)
-   else if(elapsed>.85)judge(true)
+   if(Math.max(...values)<=Math.min(.07,task.start/2)&&!Array.from(touch.values()).some(p=>p.value>=.005))judge(false)
+   else if(elapsed>task.liftTime)judge(true)
    return
  }
  const [l,v]=target()
  const diff=Math.max(Math.abs(values[l]-v),values[1-l])
- const valid=diff<=task.margin
+ const valid=onTarget(l,v)
  if(phase==='aim'){
    task.lock=valid?task.lock+dt:0
    if(task.kind==='HIT'&&task.lock>=.09){
@@ -172,6 +181,15 @@ function geometry(){
 }
 // Touch starts in a pedal well, never on a pressure gauge.
 const travel=116
+// Only the visual return is eased. Scoring receives zero on the release frame.
+const returns=[null,null],shown=[0,0]
+function displayPressure(l){
+ const r=returns[l]
+ if(!r)return values[l]
+ const remaining=clamp(1-(now()-r.at)/.14)
+ if(!remaining)returns[l]=null
+ return Math.max(values[l],r.from*remaining*remaining)
+}
 function moveFinger(e){
  const p=touch.get(e.pointerId)
  if(!p||e.pointerType!=='touch')return
@@ -184,11 +202,17 @@ c.onpointerdown=e=>{
  const x=(e.offsetX-w/2)/s+220,y=e.offsetY/s
  if(Math.abs(x-(114+212*lane))>101||y<base+42||y>base+220)return
  if([...touch.values()].some(p=>p.lane===lane))return
+ returns[lane]=null
  c.setPointerCapture(e.pointerId)
  touch.set(e.pointerId,{lane,value:0,start:y,distance:Math.min(travel,Math.max(64,y-base-42))})
 }
 c.onpointermove=moveFinger
-c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>touch.delete(e.pointerId)
+c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{
+ const p=touch.get(e.pointerId)
+ if(!p)return
+ returns[p.lane]={at:now(),from:p.value}
+ touch.delete(e.pointerId)
+}
 $('help').onclick=()=>{
  pause()
  show(`<small class="hot">RETO DIARIO · UTC</small><h2>PEDAL RUSH</h2>
@@ -302,17 +326,18 @@ function inputs(){
    for(const p of touch.values())if(p.lane===l)finger=p.value
    values[l]=Math.max(analog,finger)
    if(mode==='run'&&phase!=='ready'&&phase!=='feedback'){
-     if(analog>.04)usedInputs.add(name)
-     if(finger>.04)usedInputs.add('Táctil')
+     if(analog>.04||analog>=.005&&task.start<=.04&&l===task.lane)usedInputs.add(name)
+     if(finger>=.005)usedInputs.add('Táctil')
    }
-   const p=pct(values[l])
+   shown[l]=displayPressure(l)
+   const p=pct(shown[l])
    if($('v'+l).textContent!==p){$('v'+l).textContent=p;$('m'+l).style.width=p}
  }
 }
 function rect(x,y,w,h,r,col,stroke=false){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(stroke){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke()}else{ctx.fillStyle=col;ctx.fill()}}
 function label(s,x,y,size,color,weight='bold'){ctx.font=weight+' '+size+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color;ctx.fillText(s,x,y)}
 function pedal(x,y,l){
- let v=values[l],w=l?54:92,h=l?100:75
+ let v=shown[l],w=l?54:92,h=l?100:75
  ctx.save();ctx.translate(x,y+v*9);ctx.scale(1,1-v*.19)
  rect(-14,-51,28,80,4,'#363940')
  rect(-w/2-3,-h/2-3,w+6,h+12,11,'#090a0d')
@@ -336,9 +361,9 @@ function draw(){
  for(let i=0;i<5;i++)rect(157+i*26,47,22,5,2,combo>=20||i<combo%5?lime:'#373c48')
  const [lane,v]=target(),range=base-top
  const active=mode==='run'&&(phase==='aim'||phase==='track')
- const inside=Math.max(Math.abs(values[lane]-v),values[1-lane])<=task.margin
+ const inside=onTarget(lane,v)
  const accent=inside?lime:task.out?'#ffbf57':white
- const time={aim:task.time,track:task.duration,lift:.85,ready:2}[phase]
+ const time={aim:task.time,track:task.duration,lift:task.liftTime,ready:2}[phase]
  let title,sub='',color=white
  if(mode==='idle'){
    title=connected||tactile?'ALINEA LA PRESIÓN':'CONECTA TU EQUIPO'
@@ -358,7 +383,7 @@ function draw(){
  rect(14,120,412,4,2,'#303847')
  if(mode==='run'&&time)rect(14,120,412*clamp(1-elapsed/time),4,2,task.out?'#ffb239':lime)
  for(let l=0;l<2;l++){
-   const x=114+l*212,col=colors[l],y=base-range*values[l]
+   const x=114+l*212,col=colors[l],y=base-range*shown[l]
    const goal=active&&l===lane
    rect(x-102,top,204,range,13,l?'#101b2a':'#231519')
    ctx.save();ctx.clip()
@@ -377,15 +402,15 @@ function draw(){
      rect(x+32,Math.max(top+3,Math.min(base-31,center-14)),64,28,6,accent)
      label(pct(v),x+64,Math.max(top+17,Math.min(base-17,center)),16,'#0c1016','900')
    }
-   if(values[l]>.005){
+   if(shown[l]>.005){
      rect(x-102,y-3,goal?134:204,6,0,'#0006')
      rect(x-102,y-2,goal?134:204,4,0,col)
    }
    ctx.restore()
    rect(x-102,top,204,range,13,goal?accent:col+'80',true)
-   label(pct(values[l]),x,base+21,24,white,'900 italic')
+   label(pct(shown[l]),x,base+21,24,white,'900 italic')
    if(tactile){
-     const amount=values[l]
+     const amount=shown[l]
      rect(x-101,base+42,202,178,15,'#181d26')
      rect(x-101,base+42,202,178,15,col+(amount>.01?'bb':'48'),true)
      for(const side of [-1,1]){
