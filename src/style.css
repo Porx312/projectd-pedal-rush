@@ -17,7 +17,12 @@
   --pixel: 'Press Start 2P', monospace;
 }
 .discord-embedded {
-  --safe: max(48px, env(safe-area-inset-top));
+  --safe: env(safe-area-inset-top, 0px);
+}
+@media (max-width: 720px) {
+  .discord-embedded {
+    --safe: max(36px, env(safe-area-inset-top, 0px));
+  }
 }
 body {
   padding-bottom: env(safe-area-inset-bottom, 0px);

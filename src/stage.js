@@ -13,8 +13,8 @@ export function geometry(canvas) {
   const header = document.querySelector('header').getBoundingClientRect()
   const mobile = w < 560
   const embedded = document.documentElement.classList.contains('discord-embedded')
-  const top = header.bottom + 6
-  const horizon = top
+  const top = 0
+  const horizon = 0
   const inset = parseFloat(getComputedStyle(document.body).paddingBottom) || 0
   const room = Math.max(96, h - top - inset - 8)
   const padHeight = Math.min(
@@ -32,6 +32,7 @@ export function geometry(canvas) {
     h,
     top,
     horizon,
+    headerBottom: header.bottom,
     base,
     half,
     far,
@@ -76,8 +77,19 @@ export function render(canvas, state) {
     lives = 3,
   } = state
   const layout = geometry(canvas)
-  const { w, h, top, horizon, base, half, far, mobile, padHeight, range } =
-    layout
+  const {
+    w,
+    h,
+    top,
+    horizon,
+    headerBottom,
+    base,
+    half,
+    far,
+    mobile,
+    padHeight,
+    range,
+  } = layout
   if (!w || !h) return
   const d = Math.min(devicePixelRatio, 2),
     ctx = canvas.getContext('2d')
@@ -290,10 +302,11 @@ export function render(canvas, state) {
   ctx.lineTo(-half, base)
   ctx.closePath()
   ctx.clip()
-  const mistEnd = top + range * 0.1
-  const mist = ctx.createLinearGradient(0, horizon, 0, mistEnd)
-  mist.addColorStop(0, '#070b14aa')
-  mist.addColorStop(0.55, '#070b1444')
+  const mistEnd = Math.max(headerBottom + 28, range * 0.22)
+  const mist = ctx.createLinearGradient(0, 0, 0, mistEnd)
+  mist.addColorStop(0, '#070b14f2')
+  mist.addColorStop(0.4, '#070b14aa')
+  mist.addColorStop(0.75, '#070b1444')
   mist.addColorStop(1, '#070b1400')
   ctx.fillStyle = mist
   ctx.fillRect(-half, horizon, half * 2, mistEnd - horizon)
@@ -327,7 +340,7 @@ export function render(canvas, state) {
       const noteW = Math.min(laneW(fall) - 12, 128 * scale)
       plate(
         laneX(fall),
-        Math.max(top + noteH / 2, yAt(fall) - noteH / 2),
+        Math.max(headerBottom + noteH / 2, yAt(fall) - noteH / 2),
         noteW,
         noteH,
         '#142033',
@@ -336,7 +349,7 @@ export function render(canvas, state) {
       text(
         action,
         laneX(fall),
-        Math.max(top + noteH / 2, yAt(fall) - noteH / 2),
+        Math.max(headerBottom + noteH / 2, yAt(fall) - noteH / 2),
         9,
         band,
       )
@@ -352,7 +365,10 @@ export function render(canvas, state) {
       Math.max(96 * scale, action.length * 12 * scale),
     )
     const boxH = 38 * scale
-    const boxY = yAt(p) + (p < 0.7 ? boxH * 0.7 : -boxH * 0.7)
+    const boxY = Math.max(
+      headerBottom + boxH / 2 + 4,
+      yAt(p) + (p < 0.7 ? boxH * 0.7 : -boxH * 0.7),
+    )
     plate(laneX(p), boxY, boxW, boxH, '#10182a', band)
     text(action, laneX(p), boxY - 6 * scale, 9, band)
     text(pct(value), laneX(p), boxY + 9 * scale, 8, '#fff')
@@ -361,7 +377,7 @@ export function render(canvas, state) {
     const crash = phase === 'feedback' && feedback === 'CRASH'
     plate(
       0,
-      top + 36 * scale,
+      headerBottom + 36 * scale,
       Math.min(Math.max(half * 1.2, 260), w * 0.84),
       crash ? 64 * scale : 36 * scale,
       '#10182a',
@@ -370,7 +386,7 @@ export function render(canvas, state) {
     text(
       banner,
       0,
-      top + (crash ? 24 : 36) * scale,
+      headerBottom + (crash ? 24 : 36) * scale,
       crash ? 14 : 11,
       bannerColor,
     )
@@ -378,18 +394,18 @@ export function render(canvas, state) {
       text(
         state.lastAccuracy.toFixed(1) + '% · ' + lives + ' LEFT',
         0,
-        top + 48 * scale,
+        headerBottom + 48 * scale,
         10,
         '#fff',
       )
   }
   if (running && phase === 'lift') {
-    plate(0, top + 36 * scale, 164 * scale, 32 * scale, '#10182a', '#ffe566')
-    text('RELEASE BOTH', 0, top + 36 * scale, 10, '#ffe566')
+    plate(0, headerBottom + 36 * scale, 164 * scale, 32 * scale, '#10182a', '#ffe566')
+    text('RELEASE BOTH', 0, headerBottom + 36 * scale, 10, '#ffe566')
   }
   if (active && task.kind === 'BUILD' && phase === 'aim') {
-    plate(0, top + 36 * scale, 178 * scale, 32 * scale, '#10182a', '#42aeff')
-    text('BUILD TO ' + pct(task.finish), 0, top + 36 * scale, 10, '#fff')
+    plate(0, headerBottom + 36 * scale, 178 * scale, 32 * scale, '#10182a', '#42aeff')
+    text('BUILD TO ' + pct(task.finish), 0, headerBottom + 36 * scale, 10, '#fff')
   }
   if (active && task.kind === 'SWITCH' && lane === 0) {
     const x = edge(0.6) * 0.5
@@ -409,7 +425,7 @@ export function render(canvas, state) {
     const x = mobile ? half - 18 : Math.min(half + 10, w / 2 - 20)
     ctx.fillStyle = '#000'
     const timerTop = Math.max(
-      top,
+      headerBottom + 8,
       document.querySelector('.daily').getBoundingClientRect().bottom + 8,
     )
     const timerHeight = Math.max(1, base - timerTop)
