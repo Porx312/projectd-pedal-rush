@@ -9,6 +9,10 @@
     { "src": "^/$", "dest": "/public/index.html" },
     { "src": "^/index[.]html$", "dest": "/public/index.html" },
     { "src": "^/app[.]js$", "dest": "/public/app.js" },
+    { "src": "^/admin/?$", "dest": "/discord-api.js?action=admin" },
+    { "src": "^/admin/login$", "dest": "/discord-api.js?action=admin-login" },
+    { "src": "^/admin/callback$", "dest": "/discord-api.js?action=admin-callback" },
+    { "src": "^/admin/logout$", "dest": "/discord-api.js?action=admin-logout" },
     { "src": "^/(config|login|score|interactions|launch-admin)$", "dest": "/discord-api.js?action=$1" }
   ]
 }
