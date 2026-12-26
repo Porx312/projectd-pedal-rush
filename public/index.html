@@ -1,17 +1,50 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Pedal Rush • Project.D</title>
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pedal Rush • Project.D</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#f6f7fa;background:radial-gradient(ellipse at 50% 40%,#20242a,transparent 65%),#0a0b0e;font:16px Arial,sans-serif;--l:#c2ff39;--g:#999fa9;user-select:none}button,select{cursor:pointer;color:inherit;background:#1a1c21;border:1px solid #373b42;border-radius:8px;font:bold 14px Arial;padding:13px}button:hover,select:hover{border-color:var(--l)}button:active{transform:translateY(2px)}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header{height:74px;padding:0 4vw;border-bottom:1px solid #ffffff17;background:#0d0e11}header b{font:bold italic 22px Arial;letter-spacing:-1px}i{color:var(--l)}.flag{display:inline-block;background:repeating-linear-gradient(90deg,var(--l) 0 7px,transparent 7px 10px);width:28px;height:17px;transform:skew(-22deg);margin-right:9px}small,.tag,footer{font:bold 12px monospace;letter-spacing:1.6px;color:var(--g);text-transform:uppercase}header small{margin-left:18px;border-left:1px solid #464950;padding:4px 18px}header button{padding:9px 13px}main{max-width:1230px;margin:auto;height:calc(100dvh - 119px);min-height:565px;display:grid;grid-template-columns:1fr minmax(340px,43%) 1fr;align-items:center;gap:4%;padding:0 3%}h1,h2,.num{font:1000 italic clamp(44px,5.7vw,80px)/.86 Arial;letter-spacing:-.065em;margin:12px 0;transform:skew(-4deg);-webkit-text-stroke:.022em}h2{font-size:38px;line-height:1}p{color:#b4bac4;line-height:1.45;margin:12px 0 20px}.num{font-size:clamp(38px,4.4vw,62px);font-variant-numeric:tabular-nums}hr{border:none;border-top:1px solid #ffffff25;margin:24px 0}.stats b{font:bold italic 26px Arial;display:block;margin-top:6px}.hot{color:var(--l)}.full{width:100%;margin-top:11px}.primary{background:var(--l);border:0;color:#111;font:bold italic 18px Arial;padding:17px;letter-spacing:.3px}.primary:hover{background:#dbff88}.board{height:100%;min-height:0;position:relative;touch-action:none}canvas{display:block;width:100%;height:100%;position:absolute}footer{height:45px;padding:0 4vw;border-top:1px solid #ffffff15;font-size:11px}aside{min-width:0}#device{overflow-wrap:anywhere;font-size:14px;min-height:41px;margin:9px 0}.bar{height:7px;background:#282c32;margin:7px 0 15px;border-radius:2px;overflow:hidden}.bar div{height:100%;background:currentColor;width:0}dialog{border:1px solid #41464e;background:#121419;color:white;border-radius:16px;width:min(92vw,460px);padding:30px;max-height:92dvh}dialog::backdrop{background:#040509cf;backdrop-filter:blur(7px)}#live{white-space:pre-line;font:13px/1.6 monospace;color:#ccd1d9;max-height:140px;overflow:auto}input{width:100%;accent-color:var(--l)}.mobile{display:none}#stage{color:var(--l)}button:disabled,select:disabled{opacity:.55}
-@media(max-width:850px){header small,footer,aside p,aside hr,.hide,.desktop{display:none}header{height:52px}header b{font-size:18px}header button{font-size:12px;padding:8px}main{display:flex;flex-direction:column;height:calc(100dvh - 52px);min-height:460px;gap:0;padding:0 4vw 10px}.board{width:min(100%,460px);flex:1}aside{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px}aside:first-child{padding:10px 0 0}.stats{gap:15px}.num,.stats b{font-size:20px;margin:0}.tag{font-size:10px;letter-spacing:.6px}h1{font-size:23px;margin:0}aside .full{margin:0;padding:12px 3px;font-size:12px}aside select{max-width:29%}.mobile{display:block}#start{font-size:13px}aside:last-child{padding-top:4px}}
-#wide,#level,footer{display:none}#who{font-size:13px;color:var(--l);max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}main{height:calc(100dvh - 74px);min-height:0}#hold{height:4px;background:var(--l);width:0}.tag{letter-spacing:1px}
-@media(max-width:850px),(max-height:610px){main{height:calc(100dvh - 52px);min-height:0}header{height:52px}header small{display:none}aside p,.hide,.desktop,aside hr{display:none}aside .full{font-size:13px}#who{font-size:11px}}
-@media(max-width:500px){#who{max-width:24vw}header{padding:0 10px}header b{font-size:15px}}
-</style>
-<header><b><span class="flag"></span>PROJECT<i>.D</i><small>SIM RACING LAB</small></b><span id="who">Conectando…</span><div class="row"><button id="sound">♪ Ritmo ON</button><button id="wide" aria-label="Pantalla completa">⛶</button></div></header>
-<main><aside><div class="tag hot hide">Project.D &nbsp; / &nbsp; 30 s</div><h1>PEDAL<br><i>RUSH</i></h1><p>Pisa cuando la nota llegue a la línea. Mantén las notas largas. Para empezar sin manos, mantén el acelerador 1 segundo.</p><hr><div><div class="tag">Puntos</div><div id="score" class="num">000000</div></div><div class="row stats"><div><div class="tag">Combo</div><b class="hot" id="combo">×0</b></div><div><div class="tag">Precisión</div><b id="acc">—</b></div></div><hr><div class="row hide"><span class="tag">Récord</span><strong id="best">0</strong></div></aside>
-<div class="board"><canvas id="road"></canvas></div>
-<aside><div class="tag hide">Partida rápida · 30 s</div><select class="full" id="level" aria-label="Dificultad"><option>Rookie · 80 BPM</option><option>Sport · 110 BPM</option><option>Pro · 140 BPM</option></select><button class="full primary" id="start">JUGAR &nbsp; ▸</button><div id="hold"></div><hr><div class="desktop"><div class="tag hot" id="status">● &nbsp;Teclado / táctil</div><p id="device">Conecta tus pedales y pulsa un botón del volante para activarlos.</p>
-<div class="row"><small>Freno</small><b id="v0">0%</b></div><div class="bar hot"><div id="m0"></div></div><div class="row"><small>Acelerador</small><b id="v1">0%</b></div><div class="bar"><div id="m1"></div></div></div>
+*{box-sizing:border-box}body{margin:0;color:#f5f7fb;background:radial-gradient(ellipse at 50% 40%,#202634,transparent 70%),#0b0d12;font:15px Arial,sans-serif;height:100dvh;display:flex;flex-direction:column;user-select:none;color-scheme:dark}
+header,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header,footer{padding:12px 4%;border-bottom:1px solid #252933;background:#0d0f15}
+header strong{font:bold italic 21px Arial;letter-spacing:-1px}
+i,.hot,#combo{color:#c2ff39}header strong:before{content:'';display:inline-block;width:6px;height:16px;background:#c2ff39;transform:skew(-22deg);margin-right:24px;box-shadow:8px 0 #c2ff39,16px 0 #c2ff39}
+button{color:white;background:#202530;border:1px solid #383e4a;padding:11px 15px;border-radius:9px;font:bold 14px Arial;cursor:pointer}
+button:hover{filter:brightness(1.23)}button:active{transform:translateY(2px)}button:disabled{opacity:.55}
+.full{width:100%;margin-top:10px}.primary{background:#c2ff39;color:#101407;font:bold italic 20px Arial;padding:16px;border:none}
+main{flex:1;min-height:0;display:grid;grid-template-columns: minmax(200px,255px) min(42vw,54dvh) minmax(200px,255px);gap:clamp(20px,4vw,86px);align-items:center;justify-content:center;padding:16px}
+canvas{width:100%;height:100%;min-height:0;touch-action:none;display:block;background:#10131a;border:1px solid #353945;border-radius:20px;box-shadow:0 20px 50px #0005}
+aside{min-width:0}h1,h2{font:1000 italic clamp(48px,5.6vw,82px)/.84 Arial;margin:20px 0 34px;letter-spacing:-.065em}h2{font-size:42px}
+.tag,footer,#who,small{font:700 12px monospace;letter-spacing:1px;text-transform:uppercase;color:#acb5c5}
+#score{font:bold italic clamp(38px,4.7vw,61px) Arial;letter-spacing:-2px}
+.stats{margin:18px 0 30px}.stats b{font:bold italic 28px Arial}#best{font:bold 20px monospace}
+hr{border:none;border-top:1px solid #353945;margin:23px 0}
+p,#info,#live{color:#bdc6d6;line-height:1.45}#live{white-space:pre-wrap;overflow:auto;max-height:120px;font:12px monospace}
+.bar,#hold{height:6px;background:#303643;border-radius:4px;margin:6px 0 14px;overflow:hidden}
+.bar div{height:100%;width:0;background:#c2ff39}#hold{background:#c2ff39;margin-bottom:0}
+#device,.guide{font-size:14px}.guide b{color:white}.guide p{margin:9px 0}
+dialog{background:#141820;color:white;width:min(436px,96vw);padding:24px;border:1px solid #393f49;border-radius:18px}dialog::backdrop{background:#05060acc;backdrop-filter:blur(5px)}input{accent-color:#c2ff39}input[type=range]{width:100%}
+footer{border-top:1px solid #252933;font-size:11px}
+@media(max-height:760px){footer,.guide,#device{display:none}hr{margin:12px 0}main{padding:6px}}
+@media(max-width:850px),(max-height:530px){
+main{display:flex;flex-direction:column;width:min(100%,480px);margin:auto;padding:6px 12px 10px;gap:7px}
+aside,.stats{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;margin:0}
+.desktop,footer,hr,h1 br,#who,.guide,#hold{display:none}h1{font-size:19px;margin:0;letter-spacing:-1px}
+.stats{width:auto;gap:12px}.stats b,#score{font-size:22px;letter-spacing:-1px}.tag{font-size:10px}
+header{padding:6px 12px}header strong{font-size:17px}button{padding:8px 10px;font-size:13px}
+aside button.full{margin:0;font-size:14px;height:44px;padding:4px}aside button.primary{font-size:18px}
+canvas{flex:1;height:0}#daily{font-size:10px;letter-spacing:0}
+}
+@media(max-height:530px) and (orientation:landscape){main{display:grid;width:100%;grid-template-columns:1fr 44% 1fr}aside,.stats{flex-direction:column}.stats{flex-direction:row}header{padding:2px 12px}}
+@media(max-width:370px){#wide{display:none}h1{font-size:15px}.stats{gap:6px}.stats b,#score{font-size:18px}.tag{font-size:9px}}</style>
+<header><strong>PROJECT<i>.D</i></strong><span id="who">Conectando…</span><div class="row"><button id="help">Cómo jugar</button><button id="sound">♪ ON</button><button id="wide" aria-label="Pantalla completa">⛶</button></div></header>
+<main><aside><div><div class="tag hot" id="daily"></div><h1>PEDAL<br> <i>RUSH</i></h1></div>
+<div><div class="tag">Puntos</div><div id="score">000000</div></div>
+<div class="row stats"><div><div class="tag">Combo</div><b id="combo">×0</b></div><div><div class="tag">Precisión</div><b id="acc">—</b></div></div>
+<div class="desktop"><hr><div class="row"><span class="tag">Mejor de hoy</span><strong id="best">0</strong></div></div></aside>
+<canvas id="road" aria-label="Freno a la izquierda, acelerador a la derecha"></canvas>
+<aside><div class="desktop"><div id="status" class="tag hot"></div><p id="device"></p>
+<div class="row"><small>Freno · A</small><b id="v0">0%</b></div><div class="bar"><div id="m0"></div></div>
+<div class="row"><small>Acelerador · D</small><b id="v1">0%</b></div><div class="bar"><div id="m1"></div></div><hr>
+<div class="guide"><p><b>Toque</b> · Pisa y suelta en la línea.</p><p><b>Doble</b> · Dos toques separados.</p><p><b>Mantén</b> · Suelta al final del bloque.</p><p><b>Carga</b> · Sigue la línea blanca.</p></div></div>
+<button class="full primary" id="start">JUGAR ▸</button><div id="hold"></div>
 <button class="full" id="setup">Calibrar pedales</button></aside></main>
-<footer><span id="stage">Project.D &nbsp; / &nbsp; Pedal Rush</span><span>A · Freno &nbsp; D · Gas &nbsp; Espacio · Pausa &nbsp; R · Reiniciar</span></footer>
-<dialog id="modal"></dialog>
-<script src="/app.js?v=93c07e18f5dd92fb"></script></html>
+<footer><span>3 vidas &nbsp; / &nbsp; Intentos ilimitados</span><span>Espacio · Pausa &nbsp; / &nbsp; Mantén el gas 1 s para empezar</span></footer>
+<dialog id="modal"></dialog><script src="/app.js?v=095b5a2ae7154111"></script></html>
