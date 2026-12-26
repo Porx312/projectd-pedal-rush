@@ -11,23 +11,22 @@ export function geometry(canvas) {
     h = canvas.clientHeight
   const compact = w <= 900 || h <= 720
   const header = document.querySelector('header').getBoundingClientRect()
-  const hud = document.querySelector('.score').getBoundingClientRect()
   const mobile = w < 560
   const embedded = document.documentElement.classList.contains('discord-embedded')
-  const top =
-    Math.max(header.bottom, compact ? hud.bottom : header.bottom) + 8
-  const horizon = header.bottom + 2
-  const padHeight = navigator.maxTouchPoints
-    ? Math.min(compact ? 112 : 150, Math.max(84, (h - top) * 0.22))
-    : compact
-      ? 84
-      : 104
+  const top = header.bottom + 6
+  const horizon = top
   const inset = parseFloat(getComputedStyle(document.body).paddingBottom) || 0
-  const base = h - padHeight - 8 - inset
+  const room = Math.max(96, h - top - inset - 8)
+  const padHeight = Math.min(
+    navigator.maxTouchPoints ? (compact ? 96 : 132) : compact ? 72 : 96,
+    Math.max(58, room * 0.18),
+    Math.max(58, room - 220),
+  )
+  const base = h - padHeight - 6 - inset
   const half = mobile
     ? w / 2
     : Math.min(w * (embedded || compact ? 0.46 : 0.42), w / 2 - 24, 680)
-  const far = half * (mobile || compact ? 0.42 : 0.32)
+  const far = half * (mobile ? 0.36 : 0.28)
   return {
     w,
     h,
@@ -291,11 +290,10 @@ export function render(canvas, state) {
   ctx.lineTo(-half, base)
   ctx.closePath()
   ctx.clip()
-  const mistEnd = top + range * 0.2
+  const mistEnd = top + range * 0.1
   const mist = ctx.createLinearGradient(0, horizon, 0, mistEnd)
-  mist.addColorStop(0, '#070b14ff')
-  mist.addColorStop(0.35, '#070b14cc')
-  mist.addColorStop(0.72, '#070b1455')
+  mist.addColorStop(0, '#070b14aa')
+  mist.addColorStop(0.55, '#070b1444')
   mist.addColorStop(1, '#070b1400')
   ctx.fillStyle = mist
   ctx.fillRect(-half, horizon, half * 2, mistEnd - horizon)
