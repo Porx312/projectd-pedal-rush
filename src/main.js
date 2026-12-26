@@ -204,7 +204,7 @@ function judge(score) {
     music(audio, false, true)
     armed = false
     held = 0
-    $('start').textContent = 'PLAY ▸'
+    startLabel('play')
     results(points > infiniteBest())
   }
 }
@@ -285,6 +285,30 @@ function begin() {
   enter('ready')
   resume()
 }
+function compactMenu() {
+  return innerWidth <= 900 || innerHeight <= 720
+}
+function soundLabel() {
+  $('sound').textContent = compactMenu()
+    ? '♪'
+    : '♪ ' + (sound ? 'ON' : 'OFF')
+  $('sound').style.opacity = sound ? '1' : '0.45'
+}
+function startLabel(kind) {
+  const compact = compactMenu()
+  $('start').textContent =
+    kind === 'pause'
+      ? compact
+        ? 'PAUSE'
+        : 'PAUSE Ⅱ'
+      : kind === 'resume'
+        ? compact
+          ? 'RESUME'
+          : 'RESUME ▸'
+        : compact
+          ? 'PLAY'
+          : 'PLAY ▸'
+}
 function resume() {
   try {
     audio ??= new AudioContext()
@@ -293,14 +317,14 @@ function resume() {
   } catch {}
   mode = 'run'
   lastFrame = now()
-  $('start').textContent = 'PAUSE Ⅱ'
+  startLabel('pause')
 }
 function pause() {
   if (mode !== 'run') return
   mode = 'pause'
   music(audio, false)
   clearControls()
-  $('start').textContent = 'RESUME ▸'
+  startLabel('resume')
 }
 function go() {
   if (mode === 'run') pause()
@@ -308,6 +332,10 @@ function go() {
   else begin()
 }
 $('start').onclick = go
+addEventListener('resize', () => {
+  startLabel(mode === 'run' ? 'pause' : mode === 'pause' ? 'resume' : 'play')
+  soundLabel()
+})
 $('wide').onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
@@ -315,7 +343,7 @@ $('wide').onclick = () =>
 $('sound').onclick = () => {
   sound = !sound
   music(audio, sound && mode === 'run')
-  $('sound').textContent = '♪ ' + (sound ? 'ON' : 'OFF')
+  soundLabel()
 }
 window.onblur = () => {
   pause()
@@ -591,6 +619,8 @@ function frame() {
   requestAnimationFrame(frame)
 }
 document.fonts?.load('12px "Press Start 2P"')
+startLabel('play')
+soundLabel()
 reset()
 draw()
 $('start').disabled = true
