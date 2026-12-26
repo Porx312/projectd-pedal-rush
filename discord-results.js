@@ -1,16 +1,14 @@
 // Server only. Only an authenticated player in a live guild instance can post.
 import { createHash } from 'node:crypto'
 const {CLIENT_ID,DISCORD_BOT_TOKEN}=process.env
-const modes=['Diario','Infinito','Ritmo','Presión']
-const controls=['Pedales','Mando','Teclado','Ratón','Táctil','Lápiz']
+const icons={Pedales:'🏎️',Mando:'🎮','Táctil':'📱'}
 const integer=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
 export function valid(r){
- if(!r||!modes.includes(r.mode)||!integer(r.count,1e6)||!r.count||
-    !integer(r.score,r.count*(r.mode==='Diario'?500:160))||!integer(r.combo,r.count)||!integer(r.accuracy,100))return false
- if(r.mode==='Diario' && (r.score%25||r.combo>r.count-3))return false
- if(['Diario','Infinito'].includes(r.mode)?r.count<3:r.count!==(r.mode==='Presión'?10:44))return false
- return Array.isArray(r.inputs)&&r.inputs.length<=6&&r.inputs.every(i=>controls.includes(i))&&
-   Array.isArray(r.marks)&&r.marks.length===Math.min(r.count,44)&&r.marks.every(i=>integer(i,2))
+ if(!r||r.mode!=='Control'||!integer(r.count,1e6)||r.count<3||
+    !integer(r.score,(r.count-3)*500)||r.score%25||!integer(r.combo,r.count-3)||
+    !integer(r.accuracy,100)||![r.brake,r.gas].every(v=>v===null||integer(v,100)))return false
+ return Array.isArray(r.inputs)&&r.inputs.length>0&&r.inputs.length<=3&&r.inputs.every(i=>Object.hasOwn(icons,i))&&
+   Array.isArray(r.marks)&&r.marks.length===Math.min(r.count,44)&&r.marks.every(i=>integer(i,2))&&r.marks.at(-1)===2
 }
 async function request(path,method='GET',body,bearer){
  const res=await fetch('https://discord.com/api/v10'+path,{
@@ -35,25 +33,26 @@ export async function publish({report:r,instance,access},send){
      !/^\d{15,22}$/.test(channel))return send(403)
    const path='/channels/'+channel+'/messages'
    const now=Date.now(),date=ts=>new Date(ts).toISOString().slice(0,10)
-   const day=r.mode==='Diario'?r.day:date(now)
+   const day=r.day
    if(day!==date(now)&&day!==date(now-86400000))return send(400)
    const title='Pedal Rush · '+r.mode+' · '+day
    const recent=await request(path+'?limit=100')
    const prior=recent.find(m=>m.author.id===CLIENT_ID&&m.embeds?.[0]?.title===title)
    const ranking=new Map()
    const rows=prior?.embeds?.[0]?.fields?.[0]?.value||''
-   for(const match of rows.matchAll(/<@(\d+)> · (\d+) pts/g))ranking.set(match[1],Number(match[2]))
-   ranking.set(user.id,Math.max(r.score,ranking.get(user.id)||0))
-   const top=[...ranking].sort((a,b)=>b[1]-a[1]).slice(0,5)
-     .map(([id,score],i)=>(i===0?'👑':(i+1)+'.')+' <@'+id+'> · '+score+' pts').join('\n')
-   const cells=r.marks.map(v=>(r.mode==='Diario'?['🟥','🟦','⬛']:['🟩','🟨','⬛'])[v])
+   for(const match of rows.matchAll(/<@(\d+)> · (\d+) pts ([^\n]+)/g))ranking.set(match[1],{score:Number(match[2]),icon:match[3]})
+   if(!ranking.has(user.id)||r.score>ranking.get(user.id).score)ranking.set(user.id,{score:r.score,icon:r.inputs.map(i=>icons[i]).join('')})
+   const top=[...ranking].sort((a,b)=>b[1].score-a[1].score).slice(0,5)
+     .map(([id,{score,icon}],i)=>(i===0?'👑':(i+1)+'.')+' <@'+id+'> · '+score+' pts '+icon).join('\n')
+   const cells=r.marks.map(v=>['🟥','🟦','⬛'][v])
+   const fmt=v=>v===null?'—':v+'%'
    const lines=[]
    while(cells.length)lines.push(cells.splice(0,11).join(''))
    const embed={title,color:0xc2ff39,author:{name:user.global_name||user.username},
      description:'**'+r.score+' pts** · '+r.accuracy+'% de precisión · Combo ×'+r.combo+
-       '\n'+(r.inputs.join(' + ')||'Sin pulsaciones')+' · '+r.count+' notas\n\n'+lines.join('\n')+(r.mode==='Diario'?'\n🟥 Freno · 🟦 Gas · ⬛ Choque':''),
+       '\nNivel '+r.count+' · '+r.inputs.join(' + ')+'\nFreno '+fmt(r.brake)+' · Gas '+fmt(r.gas)+'\n\n'+lines.join('\n')+'\n🟥 Freno · 🟦 Gas · ⬛ Choque',
      fields:[{name:'Top 5 del canal · UTC',value:top}],
-     footer:{text:r.count>44?'Últimas 44 notas · Project.D':'Project.D · Pedal Rush'}}
+     footer:{text:r.count>44?'Últimos 44 objetivos · Project.D':'Project.D · Pedal Rush'}}
    if(user.avatar)embed.author.icon_url='https://cdn.discordapp.com/avatars/'+user.id+'/'+user.avatar+'.png?size=128'
    const payload={embeds:[embed],allowed_mentions:{parse:[]}}
    if(prior)await request(path+'/'+prior.id,'PATCH',payload)
