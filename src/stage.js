@@ -9,26 +9,25 @@ const pixelReady = () => document.fonts?.check('12px "Press Start 2P"')
 export function geometry(canvas) {
   const w = canvas.clientWidth,
     h = canvas.clientHeight
-  const compact = w <= 900 || h <= 600
+  const compact = w <= 900 || h <= 720
   const header = document.querySelector('header').getBoundingClientRect()
   const hud = document.querySelector('.score').getBoundingClientRect()
   const mobile = w < 560
+  const embedded = document.documentElement.classList.contains('discord-embedded')
   const top =
-    Math.max(header.bottom, compact ? hud.bottom : header.bottom) +
-    (compact ? 10 : 8)
-  const horizon = Math.max(
-    header.bottom + 2,
-    mobile ? header.bottom + 4 : top - 28,
-  )
+    Math.max(header.bottom, compact ? hud.bottom : header.bottom) + 8
+  const horizon = header.bottom + 2
   const padHeight = navigator.maxTouchPoints
-    ? Math.min(150, Math.max(88, (h - top) * 0.22))
+    ? Math.min(compact ? 112 : 150, Math.max(84, (h - top) * 0.22))
     : compact
       ? 84
       : 104
   const inset = parseFloat(getComputedStyle(document.body).paddingBottom) || 0
   const base = h - padHeight - 8 - inset
-  const half = mobile ? w / 2 : Math.min(w * 0.4, h * 0.52, 620, w / 2 - 26)
-  const far = half * (mobile ? 0.4 : 0.3)
+  const half = mobile
+    ? w / 2
+    : Math.min(w * (embedded || compact ? 0.46 : 0.42), w / 2 - 24, 680)
+  const far = half * (mobile || compact ? 0.42 : 0.32)
   return {
     w,
     h,

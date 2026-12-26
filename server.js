@@ -10,7 +10,7 @@ const lookup=db.prepare('SELECT best,last FROM scores WHERE id=?')
 const store=db.prepare('INSERT INTO scores VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET best=max(best,excluded.best),last=excluded.last')
 const sessions=new Map()
 setInterval(()=>{for(const [k,v] of sessions)if(v.until<Date.now())sessions.delete(k)},60000).unref()
-const assets={'/app.css':[readFileSync('public/app.css'),'text/css; charset=utf-8'],'/':[readFileSync('public/index.html'),'text/html; charset=utf-8'],'/app.js':[readFileSync('public/app.js'),'text/javascript'],'/fonts/PressStart2P-Regular.ttf':[readFileSync('public/fonts/PressStart2P-Regular.ttf'),'font/ttf']}
+const assets={'/sunrise-split.mp3':[readFileSync('public/sunrise-split.mp3'),'audio/mpeg'],'/app.css':[readFileSync('public/app.css'),'text/css; charset=utf-8'],'/':[readFileSync('public/index.html'),'text/html; charset=utf-8'],'/app.js':[readFileSync('public/app.js'),'text/javascript'],'/fonts/PressStart2P-Regular.ttf':[readFileSync('public/fonts/PressStart2P-Regular.ttf'),'font/ttf']}
 http.createServer(async(req,res)=>{
  const send=(data,status=200,type='application/json')=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(Buffer.isBuffer(data)?data:JSON.stringify(data))}
  try{

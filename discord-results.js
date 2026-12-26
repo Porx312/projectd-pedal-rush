@@ -181,9 +181,15 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
     const ranking = new Map(
       prior && prior.id === cache?.id ? cache.ranking : [],
     )
-    const rows = prior?.embeds?.[0]?.fields?.[0]?.value || ''
-    for (const match of rows.matchAll(/<@(\d+)> · (\d+) pts ([^\n]+)/g))
-      ranking.set(match[1], { score: Number(match[2]), icon: match[3] })
+    const rows = [
+      prior?.embeds?.[0]?.description || '',
+      prior?.embeds?.[0]?.fields?.[0]?.value || '',
+    ].join('\n')
+    for (const match of rows.matchAll(/<@(\d+)> · (\d+) pts ?([^\n]*)/g))
+      ranking.set(match[1], {
+        score: Number(match[2]),
+        icon: match[3].trim(),
+      })
     const previous = ranking.get(user.id)?.score
     if (previous !== undefined && previous >= r.score) return true
 
@@ -193,7 +199,7 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
     })
     const top = [...ranking]
       .sort((a, b) => b[1].score - a[1].score)
-      .slice(0, 5)
+      .slice(0, 10)
       .map(
         ([id, { score, icon }], i) =>
           (i === 0 ? '👑' : i + 1 + '.') +
@@ -201,58 +207,30 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
           id +
           '> · ' +
           score +
-          ' pts ' +
-          icon,
+          ' pts' +
+          (icon ? ' ' + icon : ''),
       )
       .join('\n')
-    const cells = r.marks.map((v) => ['🟥', '🟦', '⬛'][v])
-    const fmt = (v) => (v === null ? '—' : v + '%')
-    const lines = []
-    while (cells.length) lines.push(cells.splice(0, 11).join(''))
+    const input =
+      r.inputs
+        .map(
+          (i) =>
+            ({ Pedales: 'Pedals', Mando: 'Controller', Táctil: 'Touch' })[i],
+        )
+        .join(' + ') || 'Input'
     const embed = {
       title,
       color: 0xffc42c,
-      author: { name: user.global_name || user.username },
       description:
-        '🏁 **PEDAL RUSH**\n<@' +
+        '<@' +
         user.id +
-        '> set a new personal best!\n**' +
+        '>\n**' +
         r.score.toLocaleString('en-US') +
-        ' PTS** · ' +
-        r.accuracy.toFixed(1) +
-        '% accuracy · Best combo ×' +
-        r.combo +
-        '\nLevel ' +
-        r.count +
-        ' · ' +
-        r.inputs
-          .map(
-            (i) =>
-              ({ Pedales: 'Pedals', Mando: 'Controller', Táctil: 'Touch' })[i],
-          )
-          .join(' + ') +
-        '\nBrake ' +
-        fmt(r.brake) +
-        ' · Throttle ' +
-        fmt(r.gas) +
-        '\n\n' +
-        lines.join('\n') +
-        '\n🟥 Brake · 🟦 Throttle · ⬛ Crash',
-      fields: [{ name: 'Channel top 5 · UTC', value: top || 'No scores yet' }],
-      footer: {
-        text:
-          r.count > 44
-            ? 'Last 44 targets · Project.D'
-            : 'Project.D · Pedal Rush',
-      },
+        ' PTS**\n' +
+        input +
+        '\n\n**Top 10 · day**\n' +
+        (top || 'No scores yet'),
     }
-    if (user.avatar)
-      embed.author.icon_url =
-        'https://cdn.discordapp.com/avatars/' +
-        user.id +
-        '/' +
-        user.avatar +
-        '.png?size=128'
     const payload = {
       embeds: [embed],
       components: [playButton],

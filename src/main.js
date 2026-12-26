@@ -1,4 +1,5 @@
 import './style.css'
+import { soundtrack } from './soundtrack.js'
 import { rules, version } from './balance.js'
 import { exercise, deviation } from './exercise.js'
 import { award, multiplier as boost, normalize } from './scoring.js'
@@ -13,6 +14,7 @@ document.documentElement.classList.toggle(
   new URLSearchParams(location.search).has('frame_id') ||
     location.hostname.endsWith('.discordsays.com'),
 )
+const music = soundtrack()
 let postAccess,
   adminAccess,
   sdk,
@@ -199,6 +201,7 @@ function judge(score) {
   enter('feedback')
   if (!lives) {
     mode = 'idle'
+    music(audio, false, true)
     armed = false
     held = 0
     $('start').textContent = 'PLAY ▸'
@@ -286,6 +289,7 @@ function resume() {
   try {
     audio ??= new AudioContext()
     audio.resume()
+    music(audio, sound)
   } catch {}
   mode = 'run'
   lastFrame = now()
@@ -294,6 +298,7 @@ function resume() {
 function pause() {
   if (mode !== 'run') return
   mode = 'pause'
+  music(audio, false)
   clearControls()
   $('start').textContent = 'RESUME ▸'
 }
@@ -309,6 +314,7 @@ $('wide').onclick = () =>
     : document.documentElement.requestFullscreen?.()
 $('sound').onclick = () => {
   sound = !sound
+  music(audio, sound && mode === 'run')
   $('sound').textContent = '♪ ' + (sound ? 'ON' : 'OFF')
 }
 window.onblur = () => {

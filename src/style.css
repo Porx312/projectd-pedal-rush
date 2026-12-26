@@ -416,7 +416,7 @@ dialog .row {
 #boot .bar {
   width: min(280px, 70vw);
 }
-@media (max-width: 900px), (max-height: 600px) {
+@media (max-width: 900px), (max-height: 720px) {
   :root {
     --edge: 8px;
   }
