@@ -168,19 +168,24 @@ window.onblur=()=>{pause();touch.clear()}
 document.onvisibilitychange=()=>{if(document.hidden)window.onblur()}
 function geometry(){
  const w=c.clientWidth,h=c.clientHeight,s=Math.min(w/440,h/670)||1,H=h/s
- return {w,h,s,H,top:136,base:H-168}
+ return {w,h,s,H,top:136,base:H-(tactile?246:168)}
 }
+// Touch starts in a pedal well, never on a pressure gauge.
+const travel=116
 function moveFinger(e){
  const p=touch.get(e.pointerId)
  if(!p||e.pointerType!=='touch')return
- const {s,base,top}=geometry()
- p.value=clamp((base-e.offsetY/s)/(base-top))
+ const {s}=geometry()
+ p.value=clamp((p.start-e.offsetY/s)/p.distance)
 }
 c.onpointerdown=e=>{
  if(!tactile||e.pointerType!=='touch')return
- const lane=Number(e.offsetX>c.clientWidth/2)
+ const {s,w,base}=geometry(),lane=Number(e.offsetX>w/2)
+ const x=(e.offsetX-w/2)/s+220,y=e.offsetY/s
+ if(Math.abs(x-(114+212*lane))>101||y<base+42||y>base+220)return
  if([...touch.values()].some(p=>p.lane===lane))return
- c.setPointerCapture(e.pointerId);touch.set(e.pointerId,{lane,value:0});moveFinger(e)
+ c.setPointerCapture(e.pointerId)
+ touch.set(e.pointerId,{lane,value:0,start:y,distance:Math.min(travel,Math.max(64,y-base-42))})
 }
 c.onpointermove=moveFinger
 c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>touch.delete(e.pointerId)
@@ -188,7 +193,7 @@ $('help').onclick=()=>{
  pause()
  show(`<small class="hot">RETO DIARIO · UTC</small><h2>PEDAL RUSH</h2>
  <p>Alinea el borde de color con la línea blanca antes de que termine la cuenta. La franja verde indica que estás dentro.</p>
- <p>Usa pedales calibrados, gatillos LT / RT o desliza el dedo por cada barra. Levanta el dedo para volver al 0 %.</p>
+ <p>Usa pedales calibrados, gatillos LT / RT o desliza hacia arriba desde el pedal metálico. Baja el dedo para reducir la presión. Levanta el dedo para volver al 0 %.</p>
  <p><b>HIT</b> · Alcanza la presión y suelta al aviso.<br><b>HOLD</b> · Mantén la presión 2 s.<br><b>RELEASE</b> · Sigue la bajada.<br><b>BUILD</b> · Sigue la subida.<br><b>SWITCH</b> · Baja el freno a cero y sube el gas.</p>
  <p>Tienes 0,3 s para corregir durante el seguimiento. Suelta ambos controles al final. Tres choques terminan la partida.</p>
  <p>Perfect +100 · Great +75 · Good +50. Cada 5 aciertos seguidos subes un multiplicador hasta ×5.</p>
@@ -287,7 +292,7 @@ function inputs(){
  const status=connected?'● '+name+' · conectado':tactile?'● Control táctil':ks.length?'● Calibración pendiente':'● Sin conexión'
  if($('status').textContent!==status){
    $('status').textContent=status
-   $('device').textContent=connected?(calibrated?'Calibración activa':'LT para frenar · RT para acelerar'):tactile?'Desliza arriba y abajo. Levanta el dedo para soltar.':ks.length?'Calibra ambos pedales para empezar.':'Conecta tus pedales o pulsa un botón del mando.'
+   $('device').textContent=connected?(calibrated?'Calibración activa':'LT para frenar · RT para acelerar'):tactile?'Desliza desde el pedal. Levanta el dedo para soltar.':ks.length?'Calibra ambos pedales para empezar.':'Conecta tus pedales o pulsa un botón del mando.'
  }
  $('start').disabled=!connected&&!tactile
  if($('again'))$('again').disabled=$('start').disabled
@@ -337,7 +342,7 @@ function draw(){
  let title,sub='',color=white
  if(mode==='idle'){
    title=connected||tactile?'ALINEA LA PRESIÓN':'CONECTA TU EQUIPO'
-   sub=connected?'Prueba los pedales antes de jugar':tactile?'Desliza en cada barra para probar':"Conecta pedales o mando y pulsa un botón"
+   sub=connected?'Prueba los pedales antes de jugar':tactile?'Desliza desde el pedal hacia arriba':"Conecta pedales o mando y pulsa un botón"
  }else if(mode==='pause'){title='PAUSA';sub=connected||tactile?'Pulsa continuar':'Vuelve a conectar el dispositivo'}
  else if(phase==='ready'){title='PREPÁRATE  ·  '+Math.ceil(2-elapsed);sub='Suelta ambos pedales'}
  else if(phase==='feedback'){title=feedback;color=feedback==='CHOQUE'?colors[0]:lime;sub=feedback==='CHOQUE'?'−1 VIDA':'Siguiente objetivo'}
@@ -379,7 +384,23 @@ function draw(){
    ctx.restore()
    rect(x-102,top,204,range,13,goal?accent:col+'80',true)
    label(pct(values[l]),x,base+21,24,white,'900 italic')
-   pedal(x,base+91,l)
+   if(tactile){
+     const amount=values[l]
+     rect(x-101,base+42,202,178,15,'#181d26')
+     rect(x-101,base+42,202,178,15,col+(amount>.01?'bb':'48'),true)
+     for(const side of [-1,1]){
+       const rail=x+side*72
+       rect(rail-2,base+66,4,126,2,'#343c49')
+       rect(rail-2,base+192-126*amount,4,126*amount,2,col)
+       rect(rail-6,base+189-126*amount,12,6,3,col)
+     }
+     if(amount<.1)for(let k=0;k<2;k++){
+       const ay=base+64+k*13
+       ctx.beginPath();ctx.moveTo(x-12,ay+7);ctx.lineTo(x,ay);ctx.lineTo(x+12,ay+7)
+       ctx.lineWidth=4;ctx.strokeStyle=k?col:col+'80';ctx.stroke()
+     }
+     pedal(x,base+159-77*amount,l)
+   }else pedal(x,base+91,l)
    label(l?'ACELERADOR':'FRENO',x,H-15,16,col,'900 italic')
  }
 }
