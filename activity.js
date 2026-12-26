@@ -25,7 +25,7 @@ async function connect(){
    const preference='auto-'+auth.user.id
    autoToggle.checked=load(preference,true)
    autoToggle.onchange=()=>save(preference,autoToggle.checked)
-   box.append(autoToggle,'Publicar resultado en este canal al terminar')
+   box.append(autoToggle,'Compartir mi récord diario en este canal')
    const main=document.querySelector('main')
    main.before(box)
  }
@@ -252,13 +252,24 @@ function results(record){
  const btn=$('share'),feedback=$('feedback'),manual=$('manual')
  if(postAccess&&autoToggle?.checked&&usedInputs.size){
    const status=$('posted')
-   status.textContent='Publicando en el canal…'
-   post('/score',{access:postAccess,instance:sdk.instanceId,report:{
+   const published=prefix+'posted-'+sdk.channelId+'-'+day,score=points
+   const cardKey='rush-card-'+sdk.channelId+'-'+day
+   if(sdk.channelId&&score<=load(published,-1)){
+     status.textContent='Tu récord del canal se mantiene.'
+   }else{
+   status.textContent='Comprobando el récord del canal…'
+   post('/score',{cardId:load(cardKey,null),access:postAccess,instance:sdk.instanceId,report:{
      mode:"Control",brake,gas,day,count,score:points,accuracy:parseInt(accuracy),combo:maxCombo,marks,inputs:[...usedInputs]
-   }}).then(({updated})=>{
+   }}).then(({updated,skipped,cardId,best})=>{
+     if(sdk.channelId){
+       save(published,Math.max(load(published,-1),best??score))
+       if(cardId)save(cardKey,cardId)
+     }
+     if(skipped){status.textContent='Tu récord del canal se mantiene.';return}
      status.textContent=updated?'Tarjeta del canal actualizada.':'Resultado publicado en el canal.'
      btn.textContent='COMPARTIR EN OTRO CHAT'
    }).catch(()=>{status.textContent='No se pudo publicar. Comprueba los permisos del bot o comparte manualmente.'})
+   }
  }
  function fallback(){
    manual.hidden=false;manual.value=message;manual.focus();manual.select()

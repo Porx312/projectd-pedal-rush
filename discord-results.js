@@ -1,4 +1,5 @@
 // Server only. Only an authenticated player in a live guild instance can post.
+import { playButton, playReady } from './discord-interactions.js'
 import { createHash } from 'node:crypto'
 const {CLIENT_ID,DISCORD_BOT_TOKEN}=process.env
 const icons={Pedales:'🏎️',Mando:'🎮','Táctil':'📱'}
@@ -18,7 +19,14 @@ async function request(path,method='GET',body,bearer){
  if(!res.ok)throw Object.assign(Error('Discord request failed'),{status:res.status})
  return res.json()
 }
-export async function publish({report:r,instance,access},send){
+// Serialize changes in this worker and keep the latest known card for busy channels.
+const queues=new Map(),cards=new Map()
+async function withCard(key,work){
+ const task=(queues.get(key)||Promise.resolve()).catch(()=>{}).then(work)
+ queues.set(key,task)
+ try{return await task}finally{if(queues.get(key)===task)queues.delete(key)}
+}
+export async function publish({report:r,instance,access,cardId},send){
  if(!DISCORD_BOT_TOKEN||!CLIENT_ID)return send(503)
  if(!valid(r)||typeof instance!=='string'||!/^[-_a-zA-Z0-9]{1,160}$/.test(instance)||
     typeof access!=='string'||!access||access.length>512)return send(400)
@@ -36,12 +44,38 @@ export async function publish({report:r,instance,access},send){
    const day=r.day
    if(day!==date(now)&&day!==date(now-86400000))return send(400)
    const title='Pedal Rush · '+r.mode+' · '+day
-   const recent=await request(path+'?limit=100')
-   const prior=recent.find(m=>m.author.id===CLIENT_ID&&m.embeds?.[0]?.title===title)
-   const ranking=new Map()
+   const key=channel+title
+   return await withCard(key,async()=>{
+   const cache=cards.get(key)
+   const isCard=m=>m?.author?.id===CLIENT_ID&&m.embeds?.[0]?.title===title
+   const ref=cache?.id||cardId
+   let prior
+   if(typeof ref==='string'&&/^\d{15,22}$/.test(ref)){
+     const message=await request(path+'/'+ref).catch(e=>{if(e.status!==404)throw e})
+     if(isCard(message))prior=message
+   }
+   if(!prior){
+     let before=''
+     const start=Date.parse(day+'T00:00:00Z')
+     for(let page=0;page<6;page++){
+       const recent=await request(path+'?limit=100'+before)
+       prior=recent.find(isCard)
+       if(prior||recent.length<100||Date.parse(recent.at(-1).timestamp)<start)break
+       before='&before='+recent.at(-1).id
+     }
+   }
+   const ranking=new Map(prior&&prior.id===cache?.id?cache.ranking:[])
    const rows=prior?.embeds?.[0]?.fields?.[0]?.value||''
    for(const match of rows.matchAll(/<@(\d+)> · (\d+) pts ([^\n]+)/g))ranking.set(match[1],{score:Number(match[2]),icon:match[3]})
-   if(!ranking.has(user.id)||r.score>ranking.get(user.id).score)ranking.set(user.id,{score:r.score,icon:r.inputs.map(i=>icons[i]).join('')})
+   const ready=await playReady()
+   const previous=ranking.get(user.id)?.score
+   if(previous!==undefined&&r.score<=previous){
+     if(ready&&!prior.components?.some(row=>row.components?.some(b=>b.custom_id==='pedal:play'))){
+       await request(path+'/'+prior.id,'PATCH',{components:[playButton],allowed_mentions:{parse:[]}})
+     }
+     return send(200,{skipped:true,best:previous,cardId:prior.id})
+   }
+   ranking.set(user.id,{score:r.score,icon:r.inputs.map(i=>icons[i]).join('')})
    const top=[...ranking].sort((a,b)=>b[1].score-a[1].score).slice(0,5)
      .map(([id,{score,icon}],i)=>(i===0?'👑':(i+1)+'.')+' <@'+id+'> · '+score+' pts '+icon).join('\n')
    const cells=r.marks.map(v=>['🟥','🟦','⬛'][v])
@@ -49,16 +83,19 @@ export async function publish({report:r,instance,access},send){
    const lines=[]
    while(cells.length)lines.push(cells.splice(0,11).join(''))
    const embed={title,color:0xc2ff39,author:{name:user.global_name||user.username},
-     description:'**'+r.score+' pts** · '+r.accuracy+'% de precisión · Combo ×'+r.combo+
+     description:'🏁 **Récord personal del día**\n**'+r.score+' pts** · '+r.accuracy+'% de precisión · Combo ×'+r.combo+
        '\nNivel '+r.count+' · '+r.inputs.join(' + ')+'\nFreno '+fmt(r.brake)+' · Gas '+fmt(r.gas)+'\n\n'+lines.join('\n')+'\n🟥 Freno · 🟦 Gas · ⬛ Choque',
      fields:[{name:'Top 5 del canal · UTC',value:top}],
      footer:{text:r.count>44?'Últimos 44 objetivos · Project.D':'Project.D · Pedal Rush'}}
    if(user.avatar)embed.author.icon_url='https://cdn.discordapp.com/avatars/'+user.id+'/'+user.avatar+'.png?size=128'
-   const payload={embeds:[embed],allowed_mentions:{parse:[]}}
-   if(prior)await request(path+'/'+prior.id,'PATCH',payload)
-   else await request(path,'POST',{...payload,flags:4096,enforce_nonce:true,
+   const payload={embeds:[embed],components:ready?[playButton]:[],allowed_mentions:{parse:[]}}
+   const written=prior?await request(path+'/'+prior.id,'PATCH',payload)
+     :await request(path,'POST',{...payload,flags:4096,enforce_nonce:true,
      nonce:createHash('sha256').update(channel+title).digest('hex').slice(0,24)})
-   return send(200,{updated:Boolean(prior)})
+   if(cards.size>=256)cards.delete(cards.keys().next().value)
+   cards.set(key,{id:written.id,ranking})
+   return send(200,{updated:Boolean(prior),best:r.score,cardId:written.id})
+   })
  }catch(err){
    return send([401,403,404,429].includes(err.status)?err.status:502)
  }
