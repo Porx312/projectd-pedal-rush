@@ -1,5 +1,6 @@
 import { interactions } from './discord-interactions.js'
 import { publish } from './discord-results.js'
+import { launchAdmin } from './discord-admin.js'
 import { randomUUID } from 'node:crypto'
 
 const { CLIENT_ID, CLIENT_SECRET } = process.env
@@ -30,6 +31,7 @@ export default async function handler(req, res) {
   }
   if (req.method !== 'POST') return send(405)
   if (!req.headers['content-type']?.startsWith('application/json')) return send(415)
+  if (action === 'launch-admin') return launchAdmin(req.body,send)
   if (action === 'score' && req.body?.report) return publish(req.body,send)
   const { code, key, score } = req.body || {}
   try {

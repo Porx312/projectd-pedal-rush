@@ -1,6 +1,6 @@
 import {DiscordSDK} from '@discord/embedded-app-sdk'
 document.documentElement.classList.toggle('discord-embedded',new URLSearchParams(location.search).has('frame_id')||location.hostname.endsWith('.discordsays.com'))
-let postAccess,sdk,session, personal=0, prefix='demo-',profile='Local practice'
+let postAccess,adminAccess,sdk,session, personal=0, prefix='demo-',profile='Local practice'
 async function post(path,data){
  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
  if(!r.ok)throw Error('Discord')
@@ -17,6 +17,7 @@ async function connect(){
  const data=await post('/login',{code})
  const auth=await sdk.commands.authenticate({access_token:data.access_token})
  if(!auth)throw Error()
+ adminAccess=data.access_token
  if(autoResults&&sdk.guildId&&sdk.instanceId){
    postAccess=data.access_token
 
@@ -214,8 +215,54 @@ $('help').onclick=()=>{
  <p>You have 0.3 s to correct your pressure while tracking. Release both controls at the end. Three crashes end the run.</p>
  <p>Perfect +100 · Great +75 · Good +50. Every 5 consecutive hits increases your multiplier up to ×5.</p>
  <p>In Discord, your first daily score and new personal records are posted to the current channel automatically.</p>
- <p>Local best today · ${infiniteBest()} pts</p><button class="full primary" id="close">Got it</button>`)
+ <p>Local best today · ${infiniteBest()} pts</p><section id="launch-admin" hidden></section><button class="full primary" id="close">Got it</button>`)
  $('close').onclick=()=>dlg.close()
+ if(adminAccess) loadLaunchAdmin()
+}
+async function loadLaunchAdmin(){
+ const mount=$('launch-admin')
+ if(!mount)return
+ const labels={
+  endpoint_required:'Set the Interactions Endpoint URL in the Discord Developer Portal first.',
+  command_missing:'No unique launch command was found.',
+  unknown_handler:'The launch command uses an unexpected setting.',
+  active:'Custom launch is enabled.',
+  unverified:'The update could not be verified. Reopen this menu to check.'
+ }
+ function render(state){
+  if(!mount.isConnected)return
+  mount.replaceChildren()
+  mount.hidden=false
+  const label=document.createElement('p')
+  label.textContent=state==='ready'?'Manage how Pedal Rush opens in Discord. This setting applies to every server.':labels[state]||'Unable to check the launch configuration.'
+  mount.append(label)
+  if(state!=='ready')return
+  const button=document.createElement('button')
+  button.className='full'
+  button.textContent='Activate custom launch'
+  let confirmed=false
+  button.onclick=async()=>{
+   if(!confirmed){
+    confirmed=true
+    label.textContent='Confirm this one-time change for every server running Pedal Rush.'
+    button.textContent='Confirm activation'
+    return
+   }
+   button.disabled=true;button.textContent='Activating…'
+   try{
+    const result=await post('/launch-admin',{access:adminAccess,operation:'activate'})
+    render(result.state)
+   }catch{
+    label.textContent='Could not confirm the update. Close and reopen this menu to check.'
+    confirmed=false;button.disabled=false;button.textContent='Activate custom launch'
+   }
+  }
+  mount.append(button)
+ }
+ try{
+  const result=await post('/launch-admin',{access:adminAccess,operation:'status'})
+  render(result.state)
+ }catch{}
 }
 function results(record){
  const input=[...usedInputs].map(i=>icons[i]).join(' + ')||'No input'
