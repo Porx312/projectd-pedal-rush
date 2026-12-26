@@ -1,57 +1,73 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Pedal Rush • Project.D</title>
-<style>
-*{box-sizing:border-box}body{margin:0;color:#f5f7fb;background:radial-gradient(ellipse at 50% 40%,#202634,transparent 70%),#0b0d12;font:15px Arial,sans-serif;height:100dvh;display:flex;flex-direction:column;user-select:none;color-scheme:dark}
-header,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
-header,footer{padding:12px 4%;border-bottom:1px solid #252933;background:#0d0f15}
-header strong{font:bold italic 21px Arial;letter-spacing:-1px}
-i,.hot,#combo{color:#c2ff39}header strong:before{content:'';display:inline-block;width:6px;height:16px;background:#c2ff39;transform:skew(-22deg);margin-right:24px;box-shadow:8px 0 #c2ff39,16px 0 #c2ff39}
-button{color:white;background:#202530;border:1px solid #383e4a;padding:11px 15px;border-radius:9px;font:bold 14px Arial;cursor:pointer}
-button:hover{filter:brightness(1.23)}button:active{transform:translateY(2px)}button:disabled{opacity:.55}
-.full{width:100%;margin-top:10px}.primary{background:#c2ff39;color:#101407;font:bold italic 20px Arial;padding:16px;border:none}
-main{flex:1;min-height:0;display:grid;grid-template-columns: minmax(200px,255px) min(42vw,54dvh) minmax(200px,255px);gap:clamp(20px,4vw,86px);align-items:center;justify-content:center;padding:16px}
-canvas{width:100%;height:100%;min-height:0;touch-action:none;display:block;background:#10131a;border:1px solid #353945;border-radius:20px;box-shadow:0 20px 50px #0005}
-aside{min-width:0}h1,h2{font:1000 italic clamp(48px,5.6vw,82px)/.84 Arial;margin:20px 0 34px;letter-spacing:-.065em}h2{font-size:42px}
-.tag,footer,#who,small{font:700 12px monospace;letter-spacing:1px;text-transform:uppercase;color:#acb5c5}
-#score{font:bold italic clamp(38px,4.7vw,61px) Arial;letter-spacing:-2px}
-.stats{margin:18px 0 30px}.stats b{font:bold italic 28px Arial}#best{font:bold 20px monospace}
-hr{border:none;border-top:1px solid #353945;margin:23px 0}
-p,#info,#live{color:#bdc6d6;line-height:1.45}#live{white-space:pre-wrap;overflow:auto;max-height:120px;font:12px monospace}
-.bar,#hold{height:6px;background:#303643;border-radius:4px;margin:6px 0 14px;overflow:hidden}
-.bar div{height:100%;width:0;background:#c2ff39}#hold{background:#c2ff39;margin-bottom:0}
-#device,.guide{font-size:14px}.guide b{color:white}.guide p{margin:9px 0}
-dialog{background:#141820;color:white;width:min(436px,96vw);padding:24px;border:1px solid #393f49;border-radius:18px}dialog::backdrop{background:#05060acc;backdrop-filter:blur(5px)}input{accent-color:#c2ff39}input[type=range]{width:100%}
-footer{border-top:1px solid #252933;font-size:11px}
-@media(max-height:760px){footer,.guide,#device{display:none}hr{margin:12px 0}main{padding:6px}}
-@media(max-width:850px),(max-height:530px){
-main{display:flex;flex-direction:column;width:min(100%,480px);margin:auto;padding:6px 12px 10px;gap:7px}
-aside,.stats{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;margin:0}
-.desktop,footer,hr,h1 br,#who,.guide,#hold{display:none}h1{font-size:19px;margin:0;letter-spacing:-1px}
-.stats{width:auto;gap:12px}.stats b,#score{font-size:22px;letter-spacing:-1px}.tag{font-size:10px}
-header{padding:6px 12px}header strong{font-size:17px}button{padding:8px 10px;font-size:13px}
-aside button.full{margin:0;font-size:14px;height:44px;padding:4px}aside button.primary{font-size:18px}
-canvas{flex:1;height:0}#daily{font-size:10px;letter-spacing:0}
-}
-@media(max-height:530px) and (orientation:landscape){main{display:grid;width:100%;grid-template-columns:1fr 44% 1fr}aside,.stats{flex-direction:column}.stats{flex-direction:row}header{padding:2px 12px}}
-@media(max-width:370px){#wide{display:none}h1{font-size:15px}.stats{gap:6px}.stats b,#score{font-size:18px}.tag{font-size:9px}}
-/* Discord's mobile chrome overlaps the iframe. Reserve its top control area. */
-.discord-embedded body::before{content:'';display:block;flex:0 0 max(50px,env(safe-area-inset-top));background:#0b0d12}
-.discord-embedded header{flex-shrink:0}
-.discord-embedded dialog{max-height:calc(100dvh - 80px);margin-top:max(56px,env(safe-area-inset-top))}
-@media(min-width:851px) and (min-height:531px){.discord-embedded body::before{flex-basis:44px}}
-@media(max-width:850px){header strong{flex-shrink:0}header .row{gap:5px}header button{padding:7px 8px}main{overflow:hidden}canvas{min-height:120px}}
-</style>
-<header><strong>PROJECT<i>.D</i></strong><span id="who">Connecting…</span><div class="row"><button id="help">How to play</button><button id="sound">♪ ON</button><button id="wide" aria-label="Fullscreen">⛶</button></div></header>
-<main><aside><div><div class="tag hot" id="daily"></div><h1>PEDAL<br> <i>RUSH</i></h1></div>
-<div><div class="tag">Score</div><div id="score">000000</div></div>
-<div class="row stats"><div><div class="tag">Combo</div><b id="combo">×0</b></div><div><div class="tag">Accuracy</div><b id="acc">—</b></div></div>
-<div class="desktop"><hr><div class="row"><span class="tag">Daily best</span><strong id="best">0</strong></div></div></aside>
-<canvas id="road" aria-label="Brake on the left, throttle on the right"></canvas>
-<aside><div class="desktop"><div id="status" class="tag hot"></div><p id="device"></p>
-<div class="row"><small>Brake</small><b id="v0">0%</b></div><div class="bar"><div id="m0"></div></div>
-<div class="row"><small>Throttle</small><b id="v1">0%</b></div><div class="bar"><div id="m1"></div></div><hr>
-<div class="guide"><p><b>HIT</b> · Reach the target and release.</p><p><b>HOLD</b> · Hold for 2 seconds.</p><p><b>RELEASE</b> · Follow the falling target.</p><p><b>BUILD</b> · Follow the rising target.</p><p><b>SWITCH</b> · Transfer brake to throttle.</p></div></div>
-<button class="full primary" id="start">PLAY ▸</button><div id="hold"></div>
-<button class="full" id="setup">Calibrate pedals</button></aside></main>
-<footer><span>3 lives &nbsp; / &nbsp; Unlimited attempts</span><span>Hold throttle for 1 s to start</span></footer>
-<dialog id="modal"></dialog><script src="/app.js?v=2301b2f75cea24e8"></script></html>
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Pedal Rush • Project.D</title>
+    <link rel="stylesheet" href="/app.css?v=4c362d2a33eb7ec4" />
+  </head>
+  <body>
+    <div id="boot" role="status">
+      <strong class="logo">PEDAL <i>RUSH</i></strong>
+      <p id="bootText">Reading pedal setup…</p>
+      <div class="bar"><div id="bootBar"></div></div>
+    </div>
+    <canvas
+      id="road"
+      aria-label="Brake on the left, throttle on the right"
+    ></canvas>
+    <header>
+      <div class="logo">
+        <svg width="40" height="28" viewBox="0 0 40 28" aria-hidden="true">
+          <rect x="2" y="16" width="36" height="8" fill="#f3f0e4" />
+          <rect x="6" y="8" width="28" height="10" fill="#f3f0e4" />
+          <rect x="10" y="10" width="20" height="6" fill="#1a3358" />
+          <rect x="4" y="18" width="8" height="4" fill="#d62828" />
+          <rect x="28" y="18" width="8" height="4" fill="#d62828" />
+          <rect x="8" y="24" width="6" height="4" fill="#1a1d24" />
+          <rect x="26" y="24" width="6" height="4" fill="#1a1d24" />
+        </svg>
+        PEDAL <i>RUSH</i>
+      </div>
+      <nav>
+        <span id="who"></span
+        ><button id="help" aria-label="How to play">
+          ?<span> How to play</span></button
+        ><button id="sound">♪ ON</button
+        ><button id="wide" aria-label="Fullscreen">⛶</button>
+        <div class="action">
+          <button class="primary" id="start">PLAY ▸</button>
+          <div id="hold"><i></i></div>
+        </div>
+        <button id="setup" aria-label="Calibrate pedals"
+          ><span class="wide-only">Calibrate pedals</span
+          ><span class="narrow-only">CAL</span></button
+        >
+      </nav>
+    </header>
+    <section class="score">
+      <small>Score</small><strong id="score">000000</strong>
+      <div id="lives"></div>
+      <div class="metrics">
+        <div><small>Combo</small><b id="combo"></b></div>
+        <div><small>Accuracy</small><b id="acc"></b></div>
+      </div>
+    </section>
+    <section class="daily">
+      <small id="daily"></small><strong id="level"></strong>
+      <div class="metrics">
+        <div><small>Best</small><b id="best"></b></div>
+        <div><small>Boost</small><b id="mult"></b></div>
+      </div>
+    </section>
+    <div class="corner">
+      <small id="status"></small>
+      <p id="device"></p>
+    </div>
+    <dialog id="modal"></dialog>
+    <script src="/app.js?v=7b738bf9acdca55a"></script>
+  </body>
+</html>

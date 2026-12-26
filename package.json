@@ -2,7 +2,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild activity.js --bundle --minify --outfile=public/app.js",
+    "test": "node --test",
+    "lint": "node scripts/check-syntax.js",
+    "build": "esbuild src/main.js --bundle --minify --outfile=public/app.js --external:/fonts/*",
     "start": "node server.js",
     "postbuild": "node version-client.js"
   },

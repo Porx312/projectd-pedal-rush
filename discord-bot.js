@@ -24,11 +24,7 @@ export async function bot(path, method = 'GET', body) {
 }
 
 export function pedalMessage(message) {
-  const fromApp = message?.author?.id === CLIENT_ID || message?.application_id === CLIENT_ID
-  return fromApp && (
-    message.embeds?.[0]?.footer?.text === channelMark ||
-    String(message.embeds?.[0]?.title || '').startsWith('Pedal Rush')
-  )
+  return Boolean(CLIENT_ID) && (message?.author?.id === CLIENT_ID || message?.application_id === CLIENT_ID)
 }
 
 export async function channelMessages(channel, before = '') {
@@ -56,7 +52,7 @@ export function channelCard() {
   return {
     embeds: [{
       title: 'Pedal Rush',
-      description: 'This channel is ready. Finish a run to post results here, then use **Play now!**',
+      description: 'This channel is ready. Play, then leave the Activity to post the result. Use **Play now!**',
       color: 0xc2ff39,
       footer: {text: channelMark}
     }],
