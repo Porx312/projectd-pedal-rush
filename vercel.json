@@ -9,6 +9,6 @@
     { "src": "^/$", "dest": "/public/index.html" },
     { "src": "^/index[.]html$", "dest": "/public/index.html" },
     { "src": "^/app[.]js$", "dest": "/public/app.js" },
-    { "src": "^/(config|login|score)$", "dest": "/discord-api.js?action=$1" }
+    { "src": "^/(config|login|score|interactions)$", "dest": "/discord-api.js?action=$1" }
   ]
 }

@@ -1,3 +1,4 @@
+import { interactions } from './discord-interactions.js'
 import { publish } from './discord-results.js'
 import { randomUUID } from 'node:crypto'
 
@@ -23,6 +24,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store')
   const send = (status, data = {}) => res.status(status).json(data)
   const action = req.query.action
+  if (action === 'interactions') return interactions(req,send)
   if (action === 'config') {
     return send(200, { id: CLIENT_ID && CLIENT_SECRET ? CLIENT_ID : null, persistent, autoResults: Boolean(process.env.DISCORD_BOT_TOKEN) })
   }
