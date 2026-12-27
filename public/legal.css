@@ -12,8 +12,8 @@ body {
   overflow-wrap: anywhere;
 }
 /* Both versions work without scripts, cookies or a Discord session. */
-#en, #en:target + #es { display: none; }
-#en:target { display: block; }
+#es, #es:target + #en { display: none; }
+#es:target { display: block; }
 article {
   max-width: 48rem;
   margin: 0 auto;
@@ -32,9 +32,18 @@ nav, footer {
   font-size: .9rem;
 }
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
   font: clamp(10px, 3.2vw, 14px)/1.5 Arcade, monospace;
   text-decoration: none;
   color: #fff;
+}
+.brand img { width: clamp(42px, 10vw, 72px); height: auto; }
+@media (max-width: 380px) {
+  nav { gap: 8px; font-size: .8rem; }
+  .brand { gap: 4px; font-size: 9px; }
 }
 .brand span, time { color: #ffe566; }
 header {

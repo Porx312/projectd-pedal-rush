@@ -1,21 +1,104 @@
-# Pedal Rush en Vercel
+<p align="center">
+  <a href="https://github.com/Porx312/projectd-pedal-rush"><strong>GitHub</strong></a> ·
+  <a href="README.md">Player guide</a> ·
+  <a href="https://projectd-pedal-rush.vercel.app/">Play Pedal Rush</a>
+</p>
 
-La raíz de Vercel debe ser la raíz del repositorio. La configuración sirve los archivos compilados de public y envía /config, /login y /score a discord-api.js. El servidor de Docker con SQLite sigue siendo independiente. Si modificas src/main.js, ejecuta npm ci y npm run build y sube también public/app.js, public/app.css, public/fonts/ y public/index.html (la versión del script se actualiza al compilar).
+<p align="center">
+  <img src="public/logo/pedal-rush.png" width="140" alt="Pedal Rush">
+</p>
 
-- Abre la URL directamente para practicar sin configurar variables. El récord se guarda en el navegador.
-- Para Discord añade CLIENT_ID y CLIENT_SECRET en las variables privadas de Vercel, configura el dominio en URL Mappings y vuelve a desplegar. La cuenta se usa al abrir el juego desde Discord.
-- En Activities > URL Mappings mapea `/` a `projectd-pedal-rush.vercel.app`. Activa Activities y deja Launch. En Installation activa Guild Install y User Install. `/config` incluye `setup` con el estado público de Activities e instalación.
-- Para sincronizar resultados entre dispositivos añade UPSTASH_REDIS_REST_URL y UPSTASH_REDIS_REST_TOKEN de una base Redis de Upstash con permisos de escritura. También se admiten KV_REST_API_URL y KV_REST_API_TOKEN. Sin estas variables solo persisten los récords del navegador y la cola en memoria puede perderse entre llamadas. Las sesiones de Redis caducan en una hora.
-- /config indica la configuración detectada. No devuelve secretos. La marca persistent indica presencia de las variables de almacenamiento, no una prueba de conectividad.
+# Deploy Pedal Rush on Vercel
 
-## Publicación automática en el canal de la partida
+Start with browser practice. Add Discord sign-in, shared scores and channel cards as needed.
 
-En el Developer Portal de la misma app activa Guild Install con los scopes bot y applications.commands, y User Install con applications.commands. Autoriza Ver canal, Enviar mensajes, Insertar enlaces y Leer el historial de mensajes. Si el bot ya estaba instalado sin esos permisos, revisa su rol y los permisos del canal, y vuelve a instalar la app. En hilos también necesita Enviar mensajes en hilos. No se requiere Administrador. El dueño puede aplicar esa instalación desde https://projectd-pedal-rush.vercel.app/admin. Interactions Endpoint URL debe ser `https://projectd-pedal-rush.vercel.app/interactions`. El servidor intenta registrarlo y crear el comando `/pedalrush`.
+| Feature | Configuration |
+| --- | --- |
+| Browser practice and local bests | Static files and the Vercel API without credentials |
+| Discord Activity | Discord application ID, client secret and URL mapping |
+| Shared daily Top 10 | Discord sign-in and a persistent Redis REST database |
+| Channel cards and `/pedalrush` | Bot token, interactions endpoint and server permissions |
+| Scheduled recovery | Optional private scheduler and `CRON_SECRET` |
 
-Guarda el token de Bot de esa app como DISCORD_BOT_TOKEN en Vercel (Production, Sensitive) y vuelve a desplegar. No es el Client Secret. No lo incluyas en Git ni en el cliente. Comprueba que /config devuelva autoResults en true. En el canal de texto del servidor escribe `/pedalrush`. El comando publica la tarjeta con **Play now!** solo ahí. Al salir de la Activity, el bot actualiza un mensaje por canal y día UTC con el último récord personal y el Top 10 del canal. Para mostrar la tarjeta PNG, permite **Adjuntar archivos** en el canal. Si Discord rechaza el adjunto, el bot muestra las estadísticas en texto. El tiempo de reacción es informativo y no modifica la clasificación. En otro canal no publica hasta usar el comando allí. Si el bot no está en el servidor, reinstala la app con el scope bot. La práctica web, los mensajes privados y las instalaciones solo de cuenta no publican. El servidor comprueba identidad OAuth, app, participación, instancia activa y que el canal tenga la tarjeta de Pedal Rush. Si la tarjeta diaria ya no está entre los mensajes recientes, se inicia otra. Es un marcador casual, no verificado contra trampas.
+## 1. Prepare the deployment
 
-## Récords y desconexiones
+Use Node.js 24 and run these commands from the repository root.
 
-El cliente envía la partida terminada a /score y guarda el máximo local de inmediato. El servidor comprueba la cuenta, recalcula el resultado y asocia el canal a la instancia activa. En Redis el récord y su publicación pendiente se guardan de forma atómica durante tres días. La clave incluye la versión, el día UTC de inicio y la cuenta. Las puntuaciones antiguas no compiten con la versión nueva.
+```sh
+npm ci
+npm run lint
+npm test
+npm run build
+```
 
-La salida normal envía un identificador de entrega. Si se pierde, /config revisa entregas pendientes a partir de 90 segundos y consulta a Discord si el usuario sigue en la instancia. Para recuperar partidas incluso sin nuevas visitas, configura CRON_SECRET y programa una petición GET a /recover cada dos minutos con la cabecera Authorization que contenga Bearer seguido del secreto. Usa un programador privado. No incluyas secretos en el cliente ni en la URL. El servidor procesa hasta ocho entregas pendientes por revisión. Configura Redis con permisos para EVAL, claves con caducidad y conjuntos ordenados. El servidor local de SQLite no publica en Discord.
+Import the repository into Vercel with the repository root as the project root. [vercel.json](vercel.json) routes static assets and sends API requests to [discord-api.js](discord-api.js). Commit the generated `public/app.js`, `public/app.css` and `public/index.html` together. Include the font, logo, music and legal pages.
+
+**Deploying a fork?** Replace the production origin in [discord-bot.js](discord-bot.js), [discord-admin-web.js](discord-admin-web.js) and [src/main.js](src/main.js) before building. Update the GitHub links and installation URL for your project. With a bot token configured, `/config` can register commands and update the Discord interactions endpoint. Use a separate Discord application for previews to avoid changing production settings.
+
+## 2. Configure server variables
+
+Set these in [Vercel environment variables](https://vercel.com/docs/environment-variables/managing-environment-variables) for the intended environment. Redeploy after changes. Keep credentials out of the repository, browser bundle, screenshots and issue reports.
+
+| Variable | Value |
+| --- | --- |
+| `CLIENT_ID` | Application ID from the Discord Developer Portal |
+| `CLIENT_SECRET` | OAuth2 client secret for that application |
+| `DISCORD_BOT_TOKEN` | Bot token from the same application's Bot settings |
+| `UPSTASH_REDIS_REST_URL` | HTTPS REST endpoint from the [Upstash console](https://console.upstash.com/) |
+| `UPSTASH_REDIS_REST_TOKEN` | Read/write REST token for that database |
+| `CRON_SECRET` | Private bearer secret for scheduled recovery, if enabled |
+
+The server also accepts `KV_REST_API_URL` and `KV_REST_API_TOKEN` as a pair. It uses the first complete pair, preferring Upstash. Use the [REST endpoint and token](https://upstash.com/docs/redis/features/restapi). The database must support Lua scripts, sorted sets, scans and key expiration.
+
+## 3. Connect Discord
+
+Open the [Discord Developer Portal](https://discord.com/developers/applications). For this project, the application ID is `1586153920315658283`. For a fork, substitute your own domain in every field below.
+
+| Portal field | Production value |
+| --- | --- |
+| Activity URL mapping | Prefix `/` → target `projectd-pedal-rush.vercel.app` |
+| OAuth2 redirect for the Activity | `https://127.0.0.1` |
+| OAuth2 redirect for owner settings | `https://projectd-pedal-rush.vercel.app/admin/callback` |
+| Interactions Endpoint URL | `https://projectd-pedal-rush.vercel.app/interactions` |
+| Terms of Service URL | `https://projectd-pedal-rush.vercel.app/terms` |
+| Privacy Policy URL | `https://projectd-pedal-rush.vercel.app/privacy` |
+
+Check both language versions of [the terms](public/terms.html) and [the privacy policy](public/privacy.html) for the operator's name, country and public contact details before publishing them.
+
+1. Enable Activities and configure the root mapping. Use the hostname without the protocol. Keep **Launch** available for server and user installations, guild channels, bot DMs and private channels.
+2. Enable **Guild Install** with `applications.commands` and `bot`. Enable **User Install** with `applications.commands`. Choose the Discord-provided install link.
+3. Give the bot **View Channel**, **Send Messages**, **Embed Links** and **Read Message History** in the target channel. Add **Attach Files** for PNG cards and **Send Messages in Threads** for threads. Administrator access is unnecessary.
+4. Install the application on your account and in a test server. Reauthorize after changing scopes or permissions. The application owner can review the setup at `/admin`.
+
+See Discord's guides to [building an Activity](https://docs.discord.com/developers/activities/building-an-activity), [URL mappings](https://docs.discord.com/developers/activities/development-guides/networking) and [interactions](https://docs.discord.com/developers/interactions/receiving-and-responding).
+
+## 4. Verify the setup
+
+1. Open `/config` on your deployment. Check the app ID, `setup`, `persistent` and `autoResults`. The last two flags indicate that variables are present. They do not prove that Redis is reachable or that the bot can post.
+2. Open `/ranking`. A working database returns HTTP 200 with `shared: true`. An empty `top` array is normal before the first score of the UTC day.
+3. Run `/pedalrush` in the intended test channel. Select **Play now!**, finish a run with a positive score, then check **How to play → Top 10**.
+4. Leave the Activity. A new daily personal best should update the driver card and channel standings. Repeating the same score should leave the message unchanged.
+
+## Recovery and retention
+
+Each completed run gets a receipt. The server verifies the Discord account and checks the reported grades, points, combo and challenge sequence. It stores the best score by rules version, UTC start date and player ID. Sessions last one hour. Daily records and pending delivery keys expire after three days. Channel posts can remain visible longer.
+
+On exit the client sends the receipt. If delivery is interrupted, `/config` checks due records after 90 seconds. Recovery checks whether the player is still in the Activity and processes up to eight pending deliveries per call.
+
+For recovery without new visits, schedule a private `GET /recover` request every two minutes. Send `Authorization: Bearer <CRON_SECRET>` in the request header. Keep the secret out of the URL. The endpoint returns HTTP 401 when the secret is missing or incorrect.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Play is disabled | Connect a controller, press a wheel button and calibrate your pedals, or use touch controls. |
+| Activity opens as a guest | Check the root mapping, OAuth settings, `CLIENT_ID`, `CLIENT_SECRET` and the `/login` response. |
+| `shared: false` | Check both variables in one Redis credential pair and redeploy. |
+| `/ranking` returns HTTP 503 | Inspect the response's `error` field. Check the HTTPS URL for `storage_url`, the token for `storage_auth` and provider usage for `storage_limit`. For timeouts or command failures, inspect the Vercel function logs. |
+| Scores appear in game but no channel card appears | Verify the bot is in the server, the channel still has a recent Pedal Rush message and the player beat their daily best. Direct messages and browser practice do not publish cards. |
+| The card is text only | Check **Attach Files**, the native canvas dependency and the bundled pixel font. |
+| A second daily message appears | The bot searches recent channel history. An older card can fall outside that search window. |
+
+## Local SQLite alternative
+
+`npm start` runs [server.js](server.js) on port 3000 by default. It uses `scores.sqlite` unless `DB_PATH` is set. The [Dockerfile](Dockerfile) runs the same server and stores the database under `/data`. Mount that directory to retain scores. The local server supports authenticated SQLite records but leaves shared rankings and Discord publishing to the Vercel backend.

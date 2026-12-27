@@ -69,6 +69,14 @@ header nav,
 header .logo {
   pointer-events: auto;
 }
+#github {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font: 8px/1 var(--pixel);
+  text-decoration: none;
+}
+#github,
 header button,
 header #start {
   appearance: none;
@@ -85,6 +93,8 @@ header #start {
   padding: 4px 6px;
   white-space: nowrap;
 }
+#github:hover,
+#github:focus-visible,
 header button:focus-visible,
 header #start:focus-visible {
   color: #ffe566;
@@ -758,6 +768,7 @@ dialog .row {
   }
 }
 @media (max-width: 380px) {
+  #github { font-size: 7px; padding-inline: 2px; }
   header {
     gap: 4px;
     padding-inline: 8px;

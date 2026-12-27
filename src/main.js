@@ -357,6 +357,17 @@ function go() {
   else begin()
 }
 $('start').onclick = go
+function openProjectLink(event) {
+  if (!sdk) return
+  event.preventDefault()
+  const link = event.currentTarget
+  const url = new URL(link.getAttribute('href'), 'https://projectd-pedal-rush.vercel.app')
+  sdk.commands.openExternalLink({ url: url.href }).catch(() => {
+    link.onclick = null
+    link.href = url.href
+  })
+}
+$('github').onclick = openProjectLink
 addEventListener('resize', () => {
   startLabel(mode === 'run' ? 'pause' : mode === 'pause' ? 'resume' : 'play')
   soundLabel()
@@ -423,18 +434,7 @@ function showHelp() {
       <a href="/terms#en" target="_blank" rel="noopener noreferrer">Terms of Use</a>
     </nav>
     <div class="row guide-actions"><button id="rank">Top 10</button><button class="primary" id="close">Got it</button></div>`)
-  if (sdk) {
-    for (const link of dlg.querySelectorAll('.guide-legal a')) {
-      link.onclick = event => {
-        event.preventDefault()
-        const url = new URL(link.getAttribute('href'), 'https://projectd-pedal-rush.vercel.app')
-        sdk.commands.openExternalLink({ url: url.href }).catch(() => {
-          link.onclick = null
-          link.textContent = url.href
-        })
-      }
-    }
-  }
+  for (const link of dlg.querySelectorAll('.guide-legal a')) link.onclick = openProjectLink
   $('rank').onclick = () => openRanking('help')
   $('close').onclick = () => dlg.close()
 }

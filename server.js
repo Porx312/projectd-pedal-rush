@@ -16,6 +16,7 @@ for (const name of ['privacy', 'terms']) {
   for (const suffix of ['', '/', '.html']) assets['/' + name + suffix] = page
 }
 assets['/legal.css'] = [readFileSync('public/legal.css'), 'text/css; charset=utf-8']
+assets['/logo/pedal-rush.png'] = [readFileSync('public/logo/pedal-rush.png'), 'image/png']
 http.createServer(async(req,res)=>{
  const send=(data,status=200,type='application/json')=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(Buffer.isBuffer(data)?data:JSON.stringify(data))}
  try{
