@@ -21,10 +21,9 @@ export function geometry(canvas) {
   const header = document.querySelector('header').getBoundingClientRect()
   const mobile = w < 560
   const embedded = document.documentElement.classList.contains('discord-embedded')
-  const top = 0
   const horizon = 0
   const inset = parseFloat(getComputedStyle(document.body).paddingBottom) || 0
-  const room = Math.max(96, h - top - inset - 8)
+  const room = Math.max(96, h - inset - 8)
   const padHeight = Math.min(
     navigator.maxTouchPoints ? (compact ? 144 : 160) : compact ? 100 : 138,
     Math.max(64, room * 0.26),
@@ -34,7 +33,19 @@ export function geometry(canvas) {
   const half = mobile
     ? w / 2
     : Math.min(w * (embedded || compact ? 0.43 : 0.36), w / 2 - 24, 680)
-  const far = half * (mobile ? 0.33 : 0.24)
+  let far = half * (mobile ? 0.33 : 0.24)
+  // Keep the road full height. Only the playable pressure scale starts below
+  // the compact instruments and the tallest (two-line) central cue.
+  let top = horizon
+  if (compact) {
+    const panel = document.querySelector('.daily').getBoundingClientRect()
+    const cueScale = Math.max(0.72, Math.min(1.15, base / 340))
+    top = Math.max(panel.bottom + 7, header.bottom + 14 + 54 * cueScale)
+    // Fit the road edge inside the panel's lower corner on short displays.
+    const depth = Math.min(0.95, panel.bottom / Math.max(1, base))
+    const limit = (panel.left - w / 2 - 4 - half * depth) / (1 - depth)
+    far = Math.min(far, Math.max(half * 0.1, limit))
+  }
   return {
     w,
     h,
@@ -336,10 +347,7 @@ export function render(canvas, state) {
     ctx.closePath()
     ctx.fillStyle = band + '55'
     ctx.fill()
-    const hudBottom = w < 640 && !l
-      ? document.querySelector('.daily').getBoundingClientRect().bottom
-      : headerBottom
-    const clearY = Math.max(hudBottom, headerBottom + 12 + 54 * scale)
+    const clearY = Math.max(top, headerBottom + 12 + 54 * scale)
     if (phase === 'aim' && p > 0.18 && yAt(p) > clearY + 48 * scale) {
       const fall = p * clamp(elapsed / task.time)
       const noteH = Math.min(range * 0.14, 44 * scale)
@@ -374,10 +382,9 @@ export function render(canvas, state) {
       Math.max(96 * scale, prompt.length * 12 * scale),
     )
     const boxH = 38 * scale
-    const boxY = Math.max(
-      clearY + boxH / 2 + 4,
-      Math.min(base - boxH / 2, yAt(p) + (p < 0.7 ? boxH * 0.7 : -boxH * 0.7)),
-    )
+    const below = top ? yAt(p) + boxH + 10 <= base : p < 0.7
+    const boxY = Math.max(clearY + boxH / 2 + 4,
+      yAt(p) + (below ? 1 : -1) * (boxH / 2 + 6))
     plate(laneX(p), boxY, boxW, boxH, '#10182a', band)
     text(prompt, laneX(p), boxY - 6 * scale, 9, band)
     if (correcting) {
@@ -390,10 +397,8 @@ export function render(canvas, state) {
     text(pct(value), laneX(p), boxY + 9 * scale, 8, '#fff')
   }
   if (banner) {
-    // Leave the left-hand HUD clear on narrow screens.
-    const narrow = w < 640
-    const x = narrow ? w * 0.21 : 0
-    const boxW = Math.min(narrow ? w * 0.43 : 244, (detail ? 200 : 190) * scale)
+    const x = 0
+    const boxW = Math.min(w * 0.48, (detail ? 200 : 190) * scale)
     const boxH = (detail ? 54 : 34) * scale
     const y = headerBottom + boxH / 2 + 8
     plate(x, y, boxW, boxH, crash ? '#401927' : '#10182a', bannerColor)
@@ -430,7 +435,8 @@ export function render(canvas, state) {
   }
 }
 
-function drawGuardrails(ctx, { horizon, range, far, half, h: layoutBottom }, travel) {
+function drawGuardrails(ctx, { horizon, base, far, half, h: layoutBottom }, travel) {
+  const range = Math.max(1, base - horizon)
   // Offsets and rail height grow with distance from the vanishing point.
   const x = p => far + 5 + (half - far + 16) * p
   const y = (p, lift) => horizon + range * p - (2 + 8 * p) * lift

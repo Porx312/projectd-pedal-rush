@@ -192,7 +192,7 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
     for (const match of rows.matchAll(/<@(\d+)> · (\d+) pts ?([^\n]*)/g))
       ranking.set(match[1], {
         score: Number(match[2]),
-        icon: match[3].trim().replace('🏎️', '🏁'),
+        icon: match[3].trim().replace(/🏎️?|🏁/gu, devices.Pedales.emoji),
       })
     const previous = ranking.get(id)?.score
     if (previous !== undefined && previous >= r.score) return true
@@ -227,9 +227,9 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
       title,
       color: 0x42aeff,
       description: top,
-      footer: { text: 'Channel · UTC   |   🏁 Pedals   🎮 Controller   📱 Touch' },
+      footer: { text: 'Channel · UTC   |   ' + Object.values(devices).map(i => i.emoji + ' ' + i.name).join('   ') },
     }
-    const input = inputs.map(i => i.name).join(' + ')
+    const input = inputs.map(i => i.emoji + ' ' + i.name).join(' + ')
     const pct = n => n == null ? '—' : n + '%'
     const description = [
       `<@${id}> · **${r.score.toLocaleString('en-US')} PTS** · ${input}`,

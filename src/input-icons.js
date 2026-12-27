@@ -1,7 +1,7 @@
 // Shared 24px pixel art for the browser and the Discord results card.
 export const devices = {
   Pedales: {
-    name: 'Pedals', emoji: '🏁', color: '#ff806d',
+    name: 'Pedals', emoji: '👟', color: '#ff806d',
     path: 'M2 5h10v14H2z M4 8v2h6V8z M4 13v2h6v-2z M15 2h7v19h-7z M17 5v2h3V5z M17 10v2h3v-2z M17 15v2h3v-2z',
   },
   Mando: {
