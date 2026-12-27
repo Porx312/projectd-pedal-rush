@@ -1,4 +1,4 @@
-﻿import { version, rules, difficulty } from './balance.js'
+import { version, rules, difficulty } from './balance.js'
 export const clamp = (x) => Math.max(0, Math.min(1, x))
 export const curves = {
   LINEAR: (t) => t,
@@ -48,13 +48,32 @@ export function dailyLevels(day) {
     return items.find((_, i) => (draw -= weights[i]) < 0) ?? items.at(-1)
   }
   let level = 0,
-    nextSwitch = rules.firstSwitch,
+    hitsLeft = rules.hitBlock[0],
+    specialCount = 0,
+    specialBag = [],
     balance = 0,
     lastCurve
-  const introduced = new Set(),
-    weights = rules.weightsByType,
-    history = [],
-    previous = [null, null]
+  const weights = rules.weightsByType
+  const previous = [null, null]
+  function nextSpecial() {
+    // Teach one sustained drill, then introduce the full corner transition.
+    if (specialCount++ === 0) return 'HOLD'
+    if (specialCount === 2) return 'SWITCH'
+    if (!specialBag.length) {
+      // Draw without replacement, so every skill returns regularly.
+      specialBag = ['HOLD', 'TRAIL', 'BUILD', 'SWITCH']
+    }
+    const kind = pick(specialBag)
+    specialBag.splice(specialBag.indexOf(kind), 1)
+    return kind
+  }
+  function chooseLane() {
+    // Alternation with seeded variation. A forced technical drill may add
+    // one extra input; the next HIT immediately brings that back into balance.
+    if (balance > 0) return 0
+    if (balance < 0) return 1
+    return pick([0, 1])
+  }
   function pressureFor(lane, min) {
     const step = level < rules.technicalLevel ? rules.earlyStep : rules.step
     const max = level < rules.technicalLevel ? rules.earlyMax : 100
@@ -85,54 +104,19 @@ export function dailyLevels(day) {
   }
   return function next() {
     level++
-    const last = history.at(-1)
     let kind, lane
-    if (level === nextSwitch) {
-      kind = 'SWITCH'
-      lane = 0
-      const [a, b] = rules.switchGap
-      nextSwitch += a + Math.floor(random() * (b - a + 1))
+    if (hitsLeft > 0) {
+      kind = 'HIT'
+      hitsLeft--
+      lane = chooseLane()
     } else {
-      const pool = ['HIT', 'HOLD']
-      if (level >= rules.technicalLevel) pool.push('TRAIL', 'BUILD')
-      let choices = pool
-        .flatMap((k) =>
-          (k === 'TRAIL' ? [0] : k === 'BUILD' ? [1] : [0, 1]).map((l) => [
-            k,
-            l,
-          ]),
-        )
-        .filter(
-          ([k, l]) =>
-            !(k === last && k === history.at(-2)) &&
-            Math.abs(balance + (l ? 1 : -1)) <= rules.imbalance,
-        )
-      if (level >= rules.technicalLevel && level < rules.firstSwitch) {
-        const missing = ['TRAIL', 'BUILD'].filter((k) => !introduced.has(k))
-        if (missing.length && rules.firstSwitch - level <= missing.length + 1) {
-          const eligible = choices.filter(([k]) => missing.includes(k))
-          if (eligible.length) choices = eligible
-        }
-      }
-      ;[kind, lane] = pick(choices, ([k, l]) => {
-        const simple = k === 'HIT' || k === 'HOLD'
-        const weight = simple
-          ? weights.simple
-          : level < rules.firstSwitch
-            ? weights.earlyTechnical
-            : weights.technical
-        return (
-          weight *
-          (k === last ? weights.repeat : 1) *
-          (last !== 'HIT' && k === 'HIT' ? weights.short : 1) *
-          (balance * (l ? 1 : -1) < 0 ? weights.balance : 1)
-        )
-      })
-      balance += lane ? 1 : -1
+      kind = nextSpecial()
+      const [min, max] = rules.hitBlock
+      hitsLeft = min + Math.floor(random() * (max - min + 1))
+      lane = kind === 'TRAIL' || kind === 'SWITCH' ? 0
+        : kind === 'BUILD' ? 1 : chooseLane()
     }
-    introduced.add(kind)
-    history.push(kind)
-    if (history.length > 2) history.shift()
+    if (kind !== 'SWITCH') balance += lane ? 1 : -1
     const corner = kind === 'SWITCH',
       trail = kind === 'TRAIL' || corner,
       build = kind === 'BUILD' || corner

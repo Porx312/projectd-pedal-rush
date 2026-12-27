@@ -113,7 +113,8 @@ let day,
   phase,
   elapsed,
   lastFrame,
-  feedback
+  feedback,
+  roadTravel = 0
 const values = [0, 0],
   usedInputs = new Set(),
   standardPads = new Set()
@@ -162,6 +163,7 @@ function spawn() {
 }
 function reset() {
   day = today()
+  roadTravel = 0
   nextLevel = dailyLevels(day)
   trace = []
   $('daily').textContent = 'DAILY ' + day.slice(8) + '/' + day.slice(5, 7)
@@ -214,7 +216,11 @@ function play(dt) {
     if (phase === 'ready' && elapsed >= rules.ready) {
       engine = exercise(task, values)
       enter('aim')
-    } else if (phase === 'feedback' && elapsed >= rules.feedback) spawn()
+    } else if (phase === 'feedback') {
+      const delay = feedback === 'CRASH' ? rules.feedback
+        : task.kind === 'HIT' ? rules.hitFeedback : rules.specialFeedback
+      if (elapsed >= delay) spawn()
+    }
     return
   }
   const before = phase
@@ -588,6 +594,7 @@ function draw() {
     lastAccuracy: trace.at(-1) / 10,
     values: values.map(displayPressure),
     lives,
+    roadTravel,
   })
 }
 function frame() {
@@ -598,7 +605,10 @@ function frame() {
   inputs()
   if (mode === 'run') {
     if (dt > 0.5) pause()
-    else play(Math.max(0, dt))
+    else {
+      roadTravel += Math.max(0, dt) * (0.32 + Math.min(combo, 20) * 0.004)
+      play(Math.max(0, dt))
+    }
   }
   if (values[1] < 0.1) armed = true
   if (

@@ -13,26 +13,30 @@ export function geometry(canvas) {
   const header = document.querySelector('header').getBoundingClientRect()
   const mobile = w < 560
   const embedded = document.documentElement.classList.contains('discord-embedded')
-  const top = 0
-  const horizon = 0
+  const stacked = compact
+  const scoreBottom = stacked
+    ? Math.max(...['.score', '.daily'].map(sel => document.querySelector(sel)?.getBoundingClientRect().bottom || 0))
+    : header.bottom
+  const top = Math.min(Math.max(header.bottom + 5, scoreBottom + 6), Math.max(0, h - 190))
+  const horizon = top
   const inset = parseFloat(getComputedStyle(document.body).paddingBottom) || 0
   const room = Math.max(96, h - top - inset - 8)
   const padHeight = Math.min(
-    navigator.maxTouchPoints ? (compact ? 96 : 132) : compact ? 72 : 96,
-    Math.max(58, room * 0.18),
-    Math.max(58, room - 220),
+    navigator.maxTouchPoints ? (compact ? 144 : 160) : compact ? 100 : 138,
+    Math.max(64, room * 0.26),
+    Math.max(58, room - 170),
   )
-  const base = h - padHeight - 6 - inset
+  const base = h - padHeight - 8 - inset
   const half = mobile
-    ? w / 2
-    : Math.min(w * (embedded || compact ? 0.46 : 0.42), w / 2 - 24, 680)
-  const far = half * (mobile ? 0.36 : 0.28)
+    ? w * 0.48
+    : Math.min(w * (embedded || compact ? 0.43 : 0.36), w / 2 - 24, 680)
+  const far = half * (mobile ? 0.33 : 0.24)
   return {
     w,
     h,
     top,
     horizon,
-    headerBottom: header.bottom,
+    headerBottom: top,
     base,
     half,
     far,
@@ -75,6 +79,7 @@ export function render(canvas, state) {
     inside,
     values,
     lives = 3,
+    roadTravel = 0,
   } = state
   const layout = geometry(canvas)
   const {
@@ -174,9 +179,20 @@ export function render(canvas, state) {
   const depth = (y) => clamp((y - horizon) / Math.max(1, base - horizon))
   const edgeAt = (y) => {
     const p = depth(y)
-    return far + (half - far) * Math.pow(p, 0.92)
+    return far + (half - far) * p
   }
   const edge = (p) => edgeAt(yAt(p))
+  // Road carries through to the bottom behind the pedal wells. Pressure
+  // indicators use only the unobstructed range between HUD and pedals.
+  const roadEnd = Math.min(w / 2, half * 1.18)
+  ctx.beginPath()
+  ctx.moveTo(-far - 3, horizon)
+  ctx.lineTo(far + 3, horizon)
+  ctx.lineTo(roadEnd, h)
+  ctx.lineTo(-roadEnd, h)
+  ctx.closePath()
+  ctx.fillStyle = '#3a3f48'
+  ctx.fill()
   ctx.beginPath()
   ctx.moveTo(-far, horizon)
   ctx.lineTo(far, horizon)
@@ -185,22 +201,25 @@ export function render(canvas, state) {
   ctx.closePath()
   ctx.fillStyle = '#3a3f48'
   ctx.fill()
-  ctx.beginPath()
-  ctx.moveTo(-Math.max(3, far * 0.04), horizon)
-  ctx.lineTo(Math.max(3, far * 0.04), horizon)
-  ctx.lineTo(10, base)
-  ctx.lineTo(-10, base)
-  ctx.closePath()
-  ctx.fillStyle = '#2c3138'
-  ctx.fill()
-  for (let j = 1; j < 10; j++) {
-    const y = horizon + (base - horizon) * (j / 10)
-    const p = depth(y)
-    if (p < 0.12) continue
-    const mark = 2 + p * 6
-    ctx.globalAlpha = Math.min(1, (p - 0.12) / 0.28)
+  // Perspective-scrolling centre dashes; never change where pressure is judged.
+  for (let j = 0; j < 17; j++) {
+    const z = (j / 17 + roadTravel) % 1
+    const p = z * z
+    const next = Math.min(1, (z + 0.025) ** 2)
+    const y = horizon + (h - horizon) * p
+    const mark = 1.5 + p * 5
+    ctx.globalAlpha = Math.min(1, p * 2.8)
     ctx.fillStyle = '#d5d0c4'
-    ctx.fillRect(-mark / 2, y - 6, mark, 10 + p * 6)
+    ctx.fillRect(-mark / 2, y, mark, Math.max(2, (next - p) * (h - horizon)))
+    const x = far + (roadEnd - far) * p
+    const post = 2 + p * 5
+    ctx.fillStyle = '#9b9ba3'
+    for (const sign of [-1, 1]) {
+      ctx.fillRect(sign * (x + 4) - post / 2, y - post * 3, post, post * 3)
+      ctx.fillStyle = '#ffe566'
+      ctx.fillRect(sign * (x + 4) - post / 2, y - post * 3, post, post * 0.6)
+      ctx.fillStyle = '#9b9ba3'
+    }
     ctx.globalAlpha = 1
   }
   const colors = ['#ff4135', '#42aeff']
@@ -268,49 +287,30 @@ export function render(canvas, state) {
     ctx.lineTo(side * half, base)
     ctx.stroke()
 
-    const wellTop = base + 2
-    const wellH = padHeight - 4
-    const wellW = Math.min(laneW(1) - (mobile ? 8 : 16), compactWell(w))
+    const wellTop = base + 4
+    const wellH = padHeight - 8
+    const wellW = Math.min(laneW(1) - (mobile ? 12 : 18), compactWell(w))
     const wellLeft = laneX(1) - wellW / 2
     const cx = laneX(1)
-    ctx.fillStyle = '#000'
-    ctx.fillRect(wellLeft + 3, wellTop + 3, wellW, wellH)
-    ctx.fillStyle = '#141b28'
-    ctx.fillRect(wellLeft, wellTop, wellW, wellH)
-    ctx.strokeStyle = col
-    ctx.lineWidth = 3
-    ctx.strokeRect(wellLeft + 1.5, wellTop + 1.5, wellW - 3, wellH - 3)
+    ctx.fillStyle = '#0a1019e8'
+    ctx.beginPath()
+    ctx.roundRect(wellLeft, wellTop, wellW, wellH, 10)
+    ctx.fill()
+    ctx.strokeStyle = pressure > 0 || goal ? col : '#536071'
+    ctx.lineWidth = goal ? 2 : 1
+    ctx.stroke()
 
     const amount = values[l]
-    const travel = Math.min(wellH * 0.28, 34)
-    const pedalY = wellTop + wellH * 0.56 - travel * amount
-    drawPedal(ctx, cx, pedalY, amount, l, Math.min(wellW * 0.62, 132), scale)
-    text((l ? 'THROTTLE ' : 'BRAKE ') + pct(amount), cx, wellTop - 11, 7, col)
+    const pedalY = wellTop + wellH * 0.45
+    const pedalWidth = Math.min(wellW * 0.66, wellH * 0.72, 132)
+    drawPedal(ctx, cx, pedalY, amount, l, pedalWidth, scale)
+    text((l ? 'THROTTLE ' : 'BRAKE ') + pct(amount), cx, wellTop + wellH - 10, 7, col)
 
+    // Generous touch target around the pedal, not the pressure track itself.
     const region = new Path2D()
-    const width = Math.min(wellW * 0.62, 132) / 92
-    const pw = (l ? 42 : 74) * width,
-      ph = (l ? 78 : 58) * width * (1 - amount * 0.18)
-    region.rect(w / 2 + cx - pw / 2, pedalY + amount * 8 - ph / 2, pw, ph)
+    region.roundRect(w / 2 + wellLeft, wellTop, wellW, wellH, 10)
     pedalPaths[l] = region
   }
-  ctx.save()
-  ctx.beginPath()
-  ctx.moveTo(-far, horizon)
-  ctx.lineTo(far, horizon)
-  ctx.lineTo(half, base)
-  ctx.lineTo(-half, base)
-  ctx.closePath()
-  ctx.clip()
-  const mistEnd = Math.max(headerBottom + 28, range * 0.22)
-  const mist = ctx.createLinearGradient(0, 0, 0, mistEnd)
-  mist.addColorStop(0, '#070b14f2')
-  mist.addColorStop(0.4, '#070b14aa')
-  mist.addColorStop(0.75, '#070b1444')
-  mist.addColorStop(1, '#070b1400')
-  ctx.fillStyle = mist
-  ctx.fillRect(-half, horizon, half * 2, mistEnd - horizon)
-  ctx.restore()
   for (let l = 0; l < 2; l++) {
     const side = l ? 1 : -1
     const goal = (active || (running && phase === 'lift')) && lane === l
@@ -337,7 +337,7 @@ export function render(canvas, state) {
     if (phase === 'aim' && p > 0.18) {
       const fall = p * clamp(elapsed / task.time)
       const noteH = Math.min(range * 0.14, 44 * scale)
-      const noteW = Math.min(laneW(fall) - 12, 128 * scale)
+      const noteW = Math.max(48, Math.min(laneW(fall) - 8, 128 * scale))
       plate(
         laneX(fall),
         Math.max(headerBottom + noteH / 2, yAt(fall) - noteH / 2),
@@ -367,7 +367,7 @@ export function render(canvas, state) {
     const boxH = 38 * scale
     const boxY = Math.max(
       headerBottom + boxH / 2 + 4,
-      yAt(p) + (p < 0.7 ? boxH * 0.7 : -boxH * 0.7),
+      Math.min(base - boxH / 2, yAt(p) + (p < 0.7 ? boxH * 0.7 : -boxH * 0.7)),
     )
     plate(laneX(p), boxY, boxW, boxH, '#10182a', band)
     text(action, laneX(p), boxY - 6 * scale, 9, band)
@@ -422,12 +422,9 @@ export function render(canvas, state) {
   }
   if (running && duration && phase !== 'feedback') {
     const remain = clamp(1 - elapsed / duration)
-    const x = mobile ? half - 18 : Math.min(half + 10, w / 2 - 20)
+    const x = mobile ? Math.min(half - 12, w / 2 - 15) : Math.min(half + 10, w / 2 - 20)
     ctx.fillStyle = '#000'
-    const timerTop = Math.max(
-      headerBottom + 8,
-      document.querySelector('.daily').getBoundingClientRect().bottom + 8,
-    )
+    const timerTop = top + 8
     const timerHeight = Math.max(1, base - timerTop)
     ctx.fillRect(x, timerTop, 14, timerHeight)
     ctx.strokeStyle = '#fff'
@@ -435,38 +432,52 @@ export function render(canvas, state) {
     ctx.strokeRect(x, timerTop, 14, timerHeight)
     const fillH = timerHeight * remain
     ctx.fillStyle = remain < 0.25 ? '#ff5a4a' : '#7CFF6B'
-    ctx.fillRect(x + 3, top + range - fillH + 3, 8, Math.max(0, fillH - 6))
+    ctx.fillRect(x + 3, base - fillH + 3, 8, Math.max(0, fillH - 6))
   }
 }
 
 function drawPedal(ctx, x, y, amount, lane, width, scale) {
-  const w = (lane ? 42 : 74) * (width / 92)
-  const h = (lane ? 78 : 58) * (width / 92)
+  const w = (lane ? 52 : 78) * (width / 92)
+  const h = (lane ? 92 : 76) * (width / 92)
+  const col = lane ? '#42aeff' : '#ff4135'
   ctx.save()
-  ctx.translate(x, y + amount * 8)
-  ctx.scale(1, 1 - amount * 0.18)
-  ctx.fillStyle = '#2a2e36'
-  ctx.fillRect(-10 * scale, -h * 0.72, 20 * scale, h * 0.7)
-  ctx.fillStyle = '#07080b'
-  ctx.fillRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 10)
+  ctx.translate(x, y + amount * 5)
+  ctx.scale(1, 1 - amount * 0.1)
+  ctx.fillStyle = '#04060a'
+  ctx.beginPath()
+  ctx.roundRect(-w / 2 - 4, -h / 2 - 3, w + 8, h + 8, 9)
+  ctx.fill()
   const metal = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2)
-  metal.addColorStop(0, '#fff')
-  metal.addColorStop(0.4, '#a7adb6')
-  metal.addColorStop(1, '#6d727c')
+  metal.addColorStop(0, '#9ca7b4')
+  metal.addColorStop(0.35, '#596674')
+  metal.addColorStop(1, '#252d38')
+  ctx.beginPath()
+  ctx.roundRect(-w / 2, -h / 2, w, h, 7)
   ctx.fillStyle = metal
-  ctx.fillRect(-w / 2, -h / 2, w, h)
-  if (amount > 0) {
-    ctx.fillStyle = lane ? '#42aeff' : '#ff4135'
-    ctx.fillRect(-w / 2, h / 2 - h * amount, w, h * amount)
-  }
+  ctx.fill()
+  ctx.save()
+  ctx.clip()
+  ctx.fillStyle = col + 'c0'
+  ctx.fillRect(-w / 2, h / 2 - h * amount, w, h * amount)
   const cols = lane ? 2 : 4
-  const rows = lane ? 5 : 3
+  const rows = lane ? 5 : 4
   for (let row = 0; row < rows; row++)
-    for (let col = 0; col < cols; col++) {
-      const px = (col - (cols - 1) / 2) * (w / (cols + 0.4))
+    for (let c = 0; c < cols; c++) {
+      const px = (c - (cols - 1) / 2) * (w / (cols + 0.4))
       const py = (row - (rows - 1) / 2) * (h / (rows + 0.6))
-      ctx.fillStyle = '#15171a'
-      ctx.fillRect(px - 4, py - 4, 8, 8)
+      ctx.beginPath()
+      ctx.arc(px, py, Math.max(1.7, w / 19), 0, Math.PI * 2)
+      ctx.fillStyle = '#10151c'
+      ctx.fill()
+      ctx.strokeStyle = '#ffffff22'
+      ctx.lineWidth = 1
+      ctx.stroke()
     }
+  ctx.restore()
+  ctx.beginPath()
+  ctx.roundRect(-w / 2, -h / 2, w, h, 7)
+  ctx.strokeStyle = amount > 0 ? col : '#9daab9'
+  ctx.lineWidth = 1.5
+  ctx.stroke()
   ctx.restore()
 }
