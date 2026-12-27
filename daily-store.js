@@ -1,24 +1,54 @@
 ﻿import { recordKey } from './src/report.js'
 import { version } from './src/balance.js'
 import { randomUUID } from 'node:crypto'
-const endpoint =
-  process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL
-const token =
-  process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN
+function setting(value) {
+  return (value || '').trim().replace(/^(['"])(.*)\1$/, '$2').trim()
+}
+// Never combine credentials from different database integrations.
+const pairs = [
+  [process.env.UPSTASH_REDIS_REST_URL, process.env.UPSTASH_REDIS_REST_TOKEN],
+  [process.env.KV_REST_API_URL, process.env.KV_REST_API_TOKEN],
+]
+const [endpoint, token] = pairs.map(pair => pair.map(setting)).find(pair => pair.every(Boolean)) || []
 export const persistent = Boolean(endpoint && token)
+class StorageError extends Error {
+  constructor(code, operation) {
+    super(code)
+    this.operation = operation
+  }
+}
+export function rankingError(error) {
+  if (!(error instanceof StorageError)) return 'ranking_failed'
+  console.error('Leaderboard storage failure', error.operation, error.message)
+  return error.message
+}
 export async function redis(...command) {
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: 'Bearer ' + token,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(command),
-    signal: AbortSignal.timeout(4000),
-  })
-  if (!response.ok) throw Error('Storage unavailable')
-  const data = await response.json()
-  if (data.error) throw Error('Storage request failed')
+  const failure = code => new StorageError(code, command[0])
+  if (!persistent) throw failure('storage_missing')
+  if (!URL.canParse(endpoint) || !endpoint.startsWith('https://'))
+    throw failure('storage_url')
+  if (/\s/.test(token)) throw failure('storage_auth')
+  let response
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(command.map(String)),
+      signal: AbortSignal.timeout(4000),
+    })
+  } catch (error) {
+    throw failure(error.name === 'TimeoutError' ? 'storage_timeout' : 'storage_connection')
+  }
+  if ([401, 403].includes(response.status)) throw failure('storage_auth')
+  if (response.status === 404) throw failure('storage_url')
+  if (response.status === 429) throw failure('storage_limit')
+  const data = await response.json().catch(() => null)
+  if (/NOPERM|NOAUTH|WRONGPASS/i.test(data?.error)) throw failure('storage_auth')
+  if (!response.ok || data?.error) throw failure('storage_command')
+  if (!Object.hasOwn(data ?? {}, 'result')) throw failure('storage_response')
   return data.result
 }
 const due = 'pedal:due:v2'

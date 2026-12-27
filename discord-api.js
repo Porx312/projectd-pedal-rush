@@ -6,7 +6,7 @@ import { inspectApp, publicApp } from './discord-setup.js'
 import { ensureBotSetup } from './discord-bot.js'
 import { randomUUID } from 'node:crypto'
 
-import { persistent, redis, store } from './daily-store.js'
+import { persistent, redis, store, rankingError } from './daily-store.js'
 import { recordKey, utcDay } from './src/report.js'
 const { CLIENT_ID, CLIENT_SECRET } = process.env
 export default async function handler(req, res) {
@@ -35,8 +35,8 @@ export default async function handler(req, res) {
     const id = typeof raw === 'string' && /^\d{15,22}$/.test(raw) ? raw : ''
     try {
       return send(200, await store.top(day, id))
-    } catch {
-      return send(503)
+    } catch (error) {
+      return send(503, { error: rankingError(error) })
     }
   }
   if (action === 'config') {

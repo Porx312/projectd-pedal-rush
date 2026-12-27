@@ -437,7 +437,7 @@ function paintRanking(data) {
     note.textContent =
       'Daily best · ' +
       infiniteBest() +
-      ' pts. The leaderboard is unavailable in this session.'
+      ' pts. The shared leaderboard is offline.'
     return
   }
   const me = playerId()
@@ -472,8 +472,16 @@ async function openRanking(from) {
     rankingFrom === 'results' ? paintResults() : showHelp()
   try {
     paintRanking(await loadRanking())
-  } catch {
-    if ($('rankNote')) $('rankNote').textContent = 'Ranking unavailable.'
+  } catch (error) {
+    if (!$('rankNote')) return
+    const temporary = ['storage_timeout', 'storage_connection', 'storage_limit'].includes(error.error)
+    $('rankNote').textContent = 'Daily best · ' + infiniteBest() + ' pts. ' +
+      (temporary ? 'The leaderboard is busy. Try again shortly.' : 'The leaderboard is offline.')
+    const retry = document.createElement('button')
+    retry.className = 'full'
+    retry.textContent = 'Retry'
+    retry.onclick = () => openRanking(from)
+    $('rankNote').after(retry)
   }
 }
 function rememberRun() {
