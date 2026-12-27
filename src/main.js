@@ -368,6 +368,7 @@ function openProjectLink(event) {
   })
 }
 $('github').onclick = openProjectLink
+$('community').onclick = openProjectLink
 addEventListener('resize', () => {
   startLabel(mode === 'run' ? 'pause' : mode === 'pause' ? 'resume' : 'play')
   soundLabel()

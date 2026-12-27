@@ -5,7 +5,9 @@
 </p>
 
 <p align="center">
-  <img src="public/logo/pedal-rush.png" width="140" alt="Pedal Rush">
+  <a href="https://discord.gg/949BwywY9C" title="Join our Discord server">
+    <img src="public/logo/pedal-rush.png" width="140" alt="Join the Pedal Rush Discord server">
+  </a>
 </p>
 
 # Deploy Pedal Rush on Vercel

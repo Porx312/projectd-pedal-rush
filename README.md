@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  <a href="https://projectd-pedal-rush.vercel.app/">
-    <img src="public/logo/pedal-rush.png" width="228" alt="Pedal Rush">
+  <a href="https://discord.gg/949BwywY9C" title="Join our Discord server">
+    <img src="public/logo/pedal-rush.png" width="228" alt="Join the Pedal Rush Discord server">
   </a>
 </p>
 

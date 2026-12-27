@@ -69,6 +69,13 @@ header nav,
 header .logo {
   pointer-events: auto;
 }
+header .logo {
+  text-decoration: none;
+  min-height: 32px;
+}
+header .logo:hover, header .logo:focus-visible {
+  color: #86dcff;
+}
 #github {
   display: inline-flex;
   align-items: center;
