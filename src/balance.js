@@ -1,8 +1,11 @@
-﻿export const version = 'control-v2'
+export const version = 'control-v3-flow'
 export const rules = {
   lives: 3,
   ready: 2,
   feedback: 0.75,
+  hitFeedback: 0.18,
+  specialFeedback: 0.42,
+  hitBlock: [4, 6],
   release: 1,
   neutral: 0.025,
   deadzone: 0.012,

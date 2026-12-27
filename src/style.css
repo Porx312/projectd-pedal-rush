@@ -569,3 +569,59 @@ dialog .row {
     display: none;
   }
 }
+
+/* Flow HUD: reserve a compact strip above the canvas's pressure range. */
+@media (max-width: 900px), (max-height: 720px) {
+  header {
+    background: #070b14;
+    min-height: calc(44px + var(--safe));
+    padding: calc(6px + var(--safe)) 8px 6px;
+  }
+  .score, .daily {
+    top: calc(44px + var(--safe));
+    height: 72px;
+    width: calc(50% - 10px);
+    min-width: 0;
+    padding: 5px 7px;
+    border: 1px solid #394658;
+    border-radius: 6px;
+    box-shadow: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 12px 19px 22px;
+    align-items: center;
+    column-gap: 4px;
+    text-align: left;
+  }
+  .score > small, .daily > small {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: #a7b3c5;
+    font: 6.5px/1.2 var(--pixel);
+  }
+  #score, #level {
+    grid-column: 1;
+    white-space: nowrap;
+    margin: 0;
+    font-size: clamp(10px, 3.2vw, 16px);
+    letter-spacing: -0.5px;
+  }
+  #lives { grid-column: 2; grid-row: 2; gap: 2px; font-size: clamp(8px,2.7vw,12px); }
+  .metrics, .daily .metrics {
+    grid-column: 1 / -1;
+    display: flex;
+    margin: 0;
+    gap: 10px;
+    justify-content: flex-start;
+  }
+  .metrics small { font-size: 6px; }
+  .metrics b { margin-top: 3px; font-size: clamp(7px, 2vw, 10px); }
+  .corner { display: none; }
+}
+@media (max-height: 490px) {
+  .score, .daily {height: 45px; grid-template-rows: 10px 19px; }
+  .score .metrics, .daily .metrics {display:none;}
+}
