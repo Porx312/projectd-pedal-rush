@@ -43,21 +43,26 @@ test('daily ranking keeps one best score per player', async () => {
   const { dailyStore } = await import('../daily-store.js')
   const board = dailyStore(null)
   const day = utcDay()
-  const save = (id, score, username) =>
+  const save = (id, score, username, avatar) =>
     board.save({
       id,
       username,
+      avatar,
       receipt: randomUUID(),
-      report: { day, score, inputs: ['Pedales'] },
+      report: { day, score, inputs: ['Pedales'], count: 10, accuracy: 85.5 },
     })
   await save('1', 40, 'Low')
-  await save('2', 90, 'High')
+  await save('2', 90, 'High', 'a'.repeat(32))
   await save('1', 70, 'Low')
   await save('1', 20, 'Low')
   for (let i = 3; i <= 12; i++) await save(String(i), 10 + i, 'P' + i)
   const ranking = await board.top(day, '1')
   assert.equal(ranking.top.length, 10)
   assert.equal(ranking.top[0].name, 'High')
+  assert.equal(ranking.top[0].avatar, 'a'.repeat(32))
+  assert.equal(ranking.top[0].level, 10)
+  assert.equal(ranking.top[0].accuracy, 85.5)
+  assert.equal(ranking.top[1].avatar, null)
   assert.equal(ranking.top[0].score, 90)
   assert.equal(ranking.top[0].input, 'Pedals')
   assert.equal(ranking.top[1].score, 70)

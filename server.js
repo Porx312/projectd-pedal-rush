@@ -11,6 +11,11 @@ const store=db.prepare('INSERT INTO scores VALUES(?,?,?) ON CONFLICT(id) DO UPDA
 const sessions=new Map()
 setInterval(()=>{for(const [k,v] of sessions)if(v.until<Date.now())sessions.delete(k)},60000).unref()
 const assets={'/music/Midnight Overtaking Lane.mp3':[readFileSync('public/music/Midnight Overtaking Lane.mp3'),'audio/mpeg'],'/app.css':[readFileSync('public/app.css'),'text/css; charset=utf-8'],'/':[readFileSync('public/index.html'),'text/html; charset=utf-8'],'/app.js':[readFileSync('public/app.js'),'text/javascript'],'/fonts/PressStart2P-Regular.ttf':[readFileSync('public/fonts/PressStart2P-Regular.ttf'),'font/ttf']}
+for (const name of ['privacy', 'terms']) {
+  const page = [readFileSync('public/' + name + '.html'), 'text/html; charset=utf-8']
+  for (const suffix of ['', '/', '.html']) assets['/' + name + suffix] = page
+}
+assets['/legal.css'] = [readFileSync('public/legal.css'), 'text/css; charset=utf-8']
 http.createServer(async(req,res)=>{
  const send=(data,status=200,type='application/json')=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(Buffer.isBuffer(data)?data:JSON.stringify(data))}
  try{

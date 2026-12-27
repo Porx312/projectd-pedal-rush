@@ -14,8 +14,8 @@ export const devices = {
   },
 }
 
-export function deviceLabel(name) {
+export function deviceLabel(name, iconOnly = false) {
   const icon = Object.values(devices).find(d => d.name === name)
-  if (!icon) return 'Input'
-  return `<span class="device-label"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="${icon.color}" fill-rule="evenodd" d="${icon.path}"/></svg>${icon.name}</span>`
+  if (!icon) return iconOnly ? '' : 'Input'
+  return `<span class="device-label" title="${icon.name}" role="img" aria-label="${icon.name}"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="${icon.color}" fill-rule="evenodd" d="${icon.path}"/></svg>${iconOnly ? '' : icon.name}</span>`
 }

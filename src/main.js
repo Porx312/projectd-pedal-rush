@@ -8,6 +8,7 @@ import { award, multiplier as boost, normalize } from './scoring.js'
 import { dailyClock, localRecords, submissions } from './records.js'
 import { clamp, dailyLevels, target } from './challenge.js'
 import { render } from './stage.js'
+import { paintScenery, coupe } from './scenery.js'
 import { bindControls } from './controls.js'
 import { DiscordSDK } from '@discord/embedded-app-sdk'
 document.documentElement.classList.toggle(
@@ -417,21 +418,55 @@ function showHelp() {
       <h3>SCORE &amp; LIVES</h3>
       <p>Accuracy earns points. Every ${rules.comboStep} hits in a row raise your multiplier up to ×${rules.maxMultiplier}. A miss resets your combo and costs one of your ${rules.lives} lives.</p>
     </section>
+    <nav class="guide-legal" aria-label="Legal">
+      <a href="/privacy#en" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+      <a href="/terms#en" target="_blank" rel="noopener noreferrer">Terms of Use</a>
+    </nav>
     <div class="row guide-actions"><button id="rank">Top 10</button><button class="primary" id="close">Got it</button></div>`)
+  if (sdk) {
+    for (const link of dlg.querySelectorAll('.guide-legal a')) {
+      link.onclick = event => {
+        event.preventDefault()
+        const url = new URL(link.getAttribute('href'), 'https://projectd-pedal-rush.vercel.app')
+        sdk.commands.openExternalLink({ url: url.href }).catch(() => {
+          link.onclick = null
+          link.textContent = url.href
+        })
+      }
+    }
+  }
   $('rank').onclick = () => openRanking('help')
   $('close').onclick = () => dlg.close()
 }
 $('help').onclick = showHelp
 function rankRow(row, you) {
-  return `<li class="${you ? 'you' : ''}"><b>${row.rank}</b><span>${escapeHtml(row.name)}<span class="input">${row.input.split(' + ').map(deviceLabel).join(' + ')}</span></span><strong>${row.score}</strong></li>`
+  const rank = Number(row.rank)
+  const name = escapeHtml(row.name)
+  const initial = escapeHtml(Array.from(row.name.trim())[0] || '?')
+  const avatar = /^\d{15,22}$/.test(row.id) && /^(a_)?[a-f0-9]{32}$/.test(row.avatar)
+    ? `<img src="/driver-avatar/${row.id}/${row.avatar}.png" alt="">` : ''
+  const icons = row.input.split(' + ').map(name => deviceLabel(name, true)).join('')
+  const stats = [
+    row.level != null && 'Level ' + Number(row.level),
+    row.accuracy != null && Number(row.accuracy) + '% accuracy',
+  ].filter(Boolean).join(' · ')
+  return `<li data-rank="${rank}" class="${you ? 'you' : ''}">
+    ${rank === 1 ? '<canvas class="summit" width="960" height="216" aria-hidden="true"></canvas>' : ''}
+    <b class="position">${String(rank).padStart(2, '0')}</b>
+    <span class="portrait" aria-hidden="true">${initial}${avatar}</span>
+    <div class="driver">
+      <div class="driver-name"><bdi title="${name}">${name}</bdi>${icons}${you ? '<em>YOU</em>' : ''}</div>
+      <span>${stats}</span>
+    </div>
+    <strong>${Number(row.score).toLocaleString('en-US')} <span>PTS</span></strong>
+  </li>`
 }
 function paintRanking(data) {
   const note = $('rankNote'),
     board = $('board')
   if (!note || !board) return
   const dayLabel = (data.day || day || '').slice(8) + '/' + (data.day || day || '').slice(5, 7)
-  const stamp = dlg.querySelector('small')
-  if (stamp && data.day) stamp.textContent = 'DAILY · ' + dayLabel
+  if (data.day) $('rankDate').textContent = dayLabel + ' · UTC'
   if (!data.shared) {
     board.innerHTML = ''
     note.textContent =
@@ -444,11 +479,16 @@ function paintRanking(data) {
   board.innerHTML =
     data.top.map((row) => rankRow(row, row.id === me)).join('') +
     (data.you ? rankRow(data.you, true) : '')
-  note.textContent = data.top.length
-    ? data.you
-      ? 'You · #' + data.you.rank
-      : ''
-    : 'No scores yet.'
+  for (const img of board.querySelectorAll('img'))
+    img.onerror = () => img.remove()
+  const scene = board.querySelector('.summit')
+  if (scene) {
+    const ctx = scene.getContext('2d')
+    paintScenery(ctx, scene.width, scene.height)
+    ctx.translate(828, 0)
+    coupe(ctx, 162, 166)
+  }
+  note.textContent = data.top.length ? '' : 'No scores yet. Be the first to score today!'
 }
 async function loadRanking() {
   const id = playerId()
@@ -466,7 +506,11 @@ async function loadRanking() {
 async function openRanking(from) {
   rankingFrom = from
   show(
-    '<small class="hot">DAILY · UTC</small><h2>TOP 10</h2><p id="rankNote">Loading…</p><ol class="board" id="board"></ol><button class="full" id="rankBack">Back</button>',
+    `<div class="rank-heading"><h2>TOP 10</h2><span id="rankDate">DAILY · UTC</span></div>
+    <p id="rankNote" role="status">Loading…</p>
+    <ol class="board" id="board"></ol>
+    <div class="rank-footer"><div>${Object.values(devices).map(d => deviceLabel(d.name)).join('')}</div>
+    <button id="rankBack">Back</button></div>`,
   )
   $('rankBack').onclick = () =>
     rankingFrom === 'results' ? paintResults() : showHelp()

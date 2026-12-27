@@ -34,13 +34,12 @@ export function geometry(canvas) {
     ? w / 2
     : Math.min(w * (embedded || compact ? 0.43 : 0.36), w / 2 - 24, 680)
   let far = half * (mobile ? 0.33 : 0.24)
-  // Keep the road full height. Only the playable pressure scale starts below
-  // the compact instruments and the tallest (two-line) central cue.
-  let top = horizon
+  // Only labels and the timer need to clear the compact instruments.
+  let hudBottom = horizon
   if (compact) {
     const panel = document.querySelector('.daily').getBoundingClientRect()
     const cueScale = Math.max(0.72, Math.min(1.15, base / 340))
-    top = Math.max(panel.bottom + 7, header.bottom + 14 + 54 * cueScale)
+    hudBottom = Math.max(panel.bottom + 7, header.bottom + 14 + 54 * cueScale)
     // Fit the road edge inside the panel's lower corner on short displays.
     const depth = Math.min(0.95, panel.bottom / Math.max(1, base))
     const limit = (panel.left - w / 2 - 4 - half * depth) / (1 - depth)
@@ -49,7 +48,7 @@ export function geometry(canvas) {
   return {
     w,
     h,
-    top,
+    hudBottom,
     horizon,
     headerBottom: header.bottom,
     base,
@@ -57,7 +56,7 @@ export function geometry(canvas) {
     far,
     mobile,
     padHeight,
-    range: Math.max(1, base - top),
+    range: Math.max(1, base - horizon),
   }
 }
 
@@ -100,7 +99,7 @@ export function render(canvas, state) {
   const {
     w,
     h,
-    top,
+    hudBottom,
     horizon,
     headerBottom,
     base,
@@ -132,7 +131,7 @@ export function render(canvas, state) {
   ctx.drawImage(backdrop, 0, 0)
   ctx.setTransform(d, 0, 0, d, (d * w) / 2, 0)
 
-  const scale = Math.max(0.72, Math.min(1.15, half / 220, range / 340))
+  const scale = Math.max(0.72, Math.min(1.15, half / 220, (base - hudBottom) / 340))
   const text = (label, x, y, size, color = '#fff') => {
     ctx.font = face(size * scale)
     ctx.textAlign = 'center'
@@ -203,15 +202,18 @@ export function render(canvas, state) {
     ctx.fillRect(-w / 2, 0, w, h)
   }
 
-  const yAt = (p) => top + range * p
+  const yAt = (p) => horizon + range * p
+  const clearY = Math.max(hudBottom, headerBottom + 12 + 54 * scale)
+  // A central reaction banner would hide high targets on short screens.
+  const inlineTime = banner === 'REACTION' && yAt(1 - value) < clearY + 4
+  if (inlineTime) banner = ''
   const depth = (y) => clamp((y - horizon) / Math.max(1, base - horizon))
   const edgeAt = (y) => {
     const p = depth(y)
     return far + (half - far) * p
   }
   const edge = (p) => edgeAt(yAt(p))
-  // Road carries through to the bottom behind the pedal wells. Pressure
-  // indicators use only the unobstructed range between HUD and pedals.
+  // The asphalt continues behind the pedals, where pressure reaches zero.
   const roadEnd = Math.min(w / 2, half * 1.18)
   ctx.beginPath()
   ctx.moveTo(-far - 3, horizon)
@@ -347,7 +349,6 @@ export function render(canvas, state) {
     ctx.closePath()
     ctx.fillStyle = band + '55'
     ctx.fill()
-    const clearY = Math.max(top, headerBottom + 12 + 54 * scale)
     if (phase === 'aim' && p > 0.18 && yAt(p) > clearY + 48 * scale) {
       const fall = p * clamp(elapsed / task.time)
       const noteH = Math.min(range * 0.14, 44 * scale)
@@ -381,20 +382,23 @@ export function render(canvas, state) {
       Math.max(86, laneW(p) - 14),
       Math.max(96 * scale, prompt.length * 12 * scale),
     )
-    const boxH = 38 * scale
-    const below = top ? yAt(p) + boxH + 10 <= base : p < 0.7
+    const boxH = (inlineTime ? 54 : 38) * scale
+    const below = hudBottom ? yAt(p) + boxH + 10 <= base : p < 0.7
     const boxY = Math.max(clearY + boxH / 2 + 4,
       yAt(p) + (below ? 1 : -1) * (boxH / 2 + 6))
-    plate(laneX(p), boxY, boxW, boxH, '#10182a', band)
-    text(prompt, laneX(p), boxY - 6 * scale, 9, band)
+    const boxX = side * edgeAt(boxY) / 2
+    plate(boxX, boxY, boxW, boxH, '#10182a', band)
+    const labelY = boxY - (inlineTime ? 8 * scale : 0)
+    text(prompt, boxX, labelY - 6 * scale, 9, band)
+    if (inlineTime) text(reaction, boxX, boxY + 17 * scale, 8, '#9deaff')
     if (correcting) {
       ctx.fillStyle = '#080f1c'
-      ctx.fillRect(laneX(p) - boxW / 2 - 2, boxY + boxH / 2, boxW + 4, 8)
+      ctx.fillRect(boxX - boxW / 2 - 2, boxY + boxH / 2, boxW + 4, 8)
       ctx.fillStyle = '#ffbf57'
-      ctx.fillRect(laneX(p) - boxW / 2, boxY + boxH / 2 + 2,
+      ctx.fillRect(boxX - boxW / 2, boxY + boxH / 2 + 2,
         boxW * clamp(1 - state.out / rules.correction), 4)
     }
-    text(pct(value), laneX(p), boxY + 9 * scale, 8, '#fff')
+    text(pct(value), boxX, labelY + 9 * scale, 8, '#fff')
   }
   if (banner) {
     const x = 0
@@ -423,7 +427,7 @@ export function render(canvas, state) {
     const remain = clamp(1 - elapsed / duration)
     const x = mobile ? Math.min(half - 12, w / 2 - 15) : Math.min(half + 10, w / 2 - 20)
     ctx.fillStyle = '#000'
-    const timerTop = top + 8
+    const timerTop = hudBottom + 8
     const timerHeight = Math.max(1, base - timerTop)
     ctx.fillRect(x, timerTop, 14, timerHeight)
     ctx.strokeStyle = '#fff'

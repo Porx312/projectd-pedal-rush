@@ -60,6 +60,9 @@ function present(entry, rank) {
     rank,
     id: entry.id,
     name: entry.username || 'Player',
+    avatar: entry.avatar || null,
+    level: entry.report.count ?? null,
+    accuracy: entry.report.accuracy ?? null,
     score: entry.report.score,
     input:
       (entry.report.inputs || [])

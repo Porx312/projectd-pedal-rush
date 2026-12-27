@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "builds": [
+    { "src": "public/privacy.html", "use": "@vercel/static" },
+    { "src": "public/terms.html", "use": "@vercel/static" },
+    { "src": "public/legal.css", "use": "@vercel/static" },
     { "src": "public/music/Midnight Overtaking Lane.mp3", "use": "@vercel/static" },
     { "src": "public/index.html", "use": "@vercel/static" },
     { "src": "public/app.css", "use": "@vercel/static" },
@@ -9,6 +12,9 @@
     { "src": "discord-api.js", "use": "@vercel/node", "config": { "includeFiles": "public/fonts/PressStart2P-Regular.ttf" } }
   ],
   "routes": [
+    { "src": "^/(privacy|terms)(?:[.]html|/)?$", "dest": "/public/$1.html" },
+    { "src": "^/legal[.]css$", "dest": "/public/legal.css" },
+    { "src": "^/driver-avatar/([0-9]{15,22})/((?:a_)?[a-f0-9]{32})[.]png$", "dest": "https://cdn.discordapp.com/avatars/$1/$2.png?size=128" },
     { "src": "^/music/Midnight(?:%20| )Overtaking(?:%20| )Lane[.]mp3$", "dest": "/public/music/Midnight Overtaking Lane.mp3" },
     { "src": "^/$", "dest": "/public/index.html" },
     { "src": "^/index[.]html$", "dest": "/public/index.html" },

@@ -1,0 +1,88 @@
+@font-face {
+  font-family: Arcade;
+  src: url('/fonts/PressStart2P-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #080e1b;
+  color: #d3dded;
+  font: 1rem/1.65 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+/* Both versions work without scripts, cookies or a Discord session. */
+#en, #en:target + #es { display: none; }
+#en:target { display: block; }
+article {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0 clamp(18px, 5vw, 44px);
+}
+a { color: #94d9ff; text-underline-offset: .22em; }
+a:hover, a:focus-visible { color: #ffe566; }
+a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+nav, footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 0;
+  font-size: .9rem;
+}
+.brand {
+  font: clamp(10px, 3.2vw, 14px)/1.5 Arcade, monospace;
+  text-decoration: none;
+  color: #fff;
+}
+.brand span, time { color: #ffe566; }
+header {
+  padding: 28px 0 8px;
+  border-top: 3px solid #ffe566;
+  position: relative;
+}
+header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 96px;
+  height: 16px;
+  background: repeating-conic-gradient(#ffe566 0 25%, transparent 0 50%) 0 0/16px 16px;
+}
+time { font: 700 .83rem/1.4 monospace; }
+h1, h2, strong { color: #fff; }
+h1 { margin: 10px 0 18px; font-size: clamp(1.95rem, 6vw, 3rem); line-height: 1.12; letter-spacing: -.035em; }
+header p {
+  margin: 0;
+  padding: 16px 20px;
+  background: #14213a;
+  border-left: 4px solid #69c6ff;
+}
+article { counter-reset: section; }
+h2 {
+  counter-increment: section;
+  font-size: 1.2rem;
+  line-height: 1.35;
+  margin: 30px 0 8px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+h2::before {
+  content: counter(section, decimal-leading-zero);
+  font: 10px Arcade, monospace;
+  color: #ffe566;
+}
+p, ul { margin: 8px 0 12px; }
+ul { padding-left: 1.35rem; }
+li { margin-block: 8px; }
+li::marker { color: #69c6ff; }
+footer { margin-top: 32px; border-top: 1px solid #425372; padding-bottom: 48px; }
+@media print {
+  body, h1, h2, h2::before, strong, a, time { color: #111; background: white; }
+  nav, footer, header::before { display: none; }
+  header p { background: white; }
+  h2 { break-after: avoid; }
+}
