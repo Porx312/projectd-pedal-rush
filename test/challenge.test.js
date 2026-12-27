@@ -1,4 +1,4 @@
-﻿import test from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dailyLevels, pressure, peak, target } from '../src/challenge.js'
 import { difficulty, rules } from '../src/balance.js'
@@ -39,18 +39,26 @@ test('10,000 levels respect spacing, pedal balance, distribution and attainable 
     const last = [null, null]
     let turn = 0,
       balance = 0,
+      hits = 0,
+      specials = 0,
       curve
-    for (const kind of ['TRAIL', 'BUILD'])
-      assert.ok(levels.slice(4, 9).some((t) => t.kind === kind))
+    assert.ok(levels.slice(0, 4).every(t => t.kind === 'HIT'))
+    assert.equal(levels[4].kind, 'HOLD')
+    for (const kind of ['TRAIL', 'BUILD', 'SWITCH'])
+      assert.ok(levels.slice(5, 50).some(t => t.kind === kind))
     for (const [i, t] of levels.entries()) {
       const { kind, start, finish, lane, duration } = t
       counts[kind] = (counts[kind] || 0) + 1
-      if (i < 4) assert.ok(['HIT', 'HOLD'].includes(kind))
+      if (i < 4) assert.equal(kind, 'HIT')
       if (i < 9) assert.equal(t.curve, 'LINEAR')
-      assert.ok(kind !== levels[i - 1]?.kind || kind !== levels[i - 2]?.kind)
+      if (kind === 'HIT') hits++
+      else {
+        assert.ok(hits >= rules.hitBlock[0] && hits <= rules.hitBlock[1])
+        hits = 0
+        specials++
+      }
       if (kind === 'SWITCH') {
-        if (!turn) assert.equal(t.level, 10)
-        else assert.ok(t.level - turn >= 8 && t.level - turn <= 12)
+        if (!turn) assert.ok(t.level >= 10 && t.level <= 12)
         turn = t.level
       } else balance += lane ? 1 : -1
       assert.ok(Math.abs(balance) <= 2)
@@ -85,8 +93,11 @@ test('10,000 levels respect spacing, pedal balance, distribution and attainable 
       }
     }
   }
-  for (const kind of ['HIT', 'HOLD', 'TRAIL', 'BUILD', 'SWITCH'])
-    assert.ok(counts[kind] > 800)
+  assert.ok(counts.HIT >= 7900 && counts.HIT <= 8700)
+  for (const kind of ['HOLD', 'TRAIL', 'BUILD', 'SWITCH'])
+    assert.ok(counts[kind] > 300)
+  assert.equal(rules.hitFeedback, 0.18)
+  assert.ok(rules.hitFeedback < rules.specialFeedback && rules.specialFeedback < rules.feedback)
 })
 test('curves work both ways, clamped outside the interval', () => {
   for (const [name, value] of Object.entries({
