@@ -1,8 +1,16 @@
 import { rules } from './balance.js'
 import { clamp } from './challenge.js'
-import { paintScenery } from './scenery.js'
+import { paintScenery, roadsidePine } from './scenery.js'
 
 const backdrop = document.createElement('canvas')
+const pine = roadsidePine()
+const shadedPine = roadsidePine(true)
+// Height and distance from the rail. Gaps between groups reveal the pass.
+const roadside = [
+  [0.94, 0], [1.12, 0.21], [0.75, 0.04], [0.92, 0.18],
+  [1.05, 0], [0.73, 0.12], null, [0.86, 0.19],
+  [1.08, 0.02], [0.82, 0.16], [0.9, 0], null,
+]
 const pct = (v) => Math.round(v * 100) + '%'
 const pixelReady = () => document.fonts?.check('12px "Press Start 2P"')
 
@@ -13,12 +21,8 @@ export function geometry(canvas) {
   const header = document.querySelector('header').getBoundingClientRect()
   const mobile = w < 560
   const embedded = document.documentElement.classList.contains('discord-embedded')
-  const stacked = compact
-  const scoreBottom = stacked
-    ? Math.max(...['.score', '.daily'].map(sel => document.querySelector(sel)?.getBoundingClientRect().bottom || 0))
-    : header.bottom
-  const top = Math.min(Math.max(header.bottom + 5, scoreBottom + 6), Math.max(0, h - 190))
-  const horizon = top
+  const top = 0
+  const horizon = 0
   const inset = parseFloat(getComputedStyle(document.body).paddingBottom) || 0
   const room = Math.max(96, h - top - inset - 8)
   const padHeight = Math.min(
@@ -28,7 +32,7 @@ export function geometry(canvas) {
   )
   const base = h - padHeight - 8 - inset
   const half = mobile
-    ? w * 0.48
+    ? w / 2
     : Math.min(w * (embedded || compact ? 0.43 : 0.36), w / 2 - 24, 680)
   const far = half * (mobile ? 0.33 : 0.24)
   return {
@@ -36,7 +40,7 @@ export function geometry(canvas) {
     h,
     top,
     horizon,
-    headerBottom: top,
+    headerBottom: header.bottom,
     base,
     half,
     far,
@@ -211,17 +215,9 @@ export function render(canvas, state) {
     ctx.globalAlpha = Math.min(1, p * 2.8)
     ctx.fillStyle = '#d5d0c4'
     ctx.fillRect(-mark / 2, y, mark, Math.max(2, (next - p) * (h - horizon)))
-    const x = far + (roadEnd - far) * p
-    const post = 2 + p * 5
-    ctx.fillStyle = '#9b9ba3'
-    for (const sign of [-1, 1]) {
-      ctx.fillRect(sign * (x + 4) - post / 2, y - post * 3, post, post * 3)
-      ctx.fillStyle = '#ffe566'
-      ctx.fillRect(sign * (x + 4) - post / 2, y - post * 3, post, post * 0.6)
-      ctx.fillStyle = '#9b9ba3'
-    }
     ctx.globalAlpha = 1
   }
+  drawGuardrails(ctx, layout, roadTravel)
   const colors = ['#ff4135', '#42aeff']
   for (let l = 0; l < 2; l++) {
     const side = l ? 1 : -1
@@ -292,19 +288,9 @@ export function render(canvas, state) {
     const wellW = Math.min(laneW(1) - (mobile ? 12 : 18), compactWell(w))
     const wellLeft = laneX(1) - wellW / 2
     const cx = laneX(1)
-    ctx.fillStyle = '#0a1019e8'
-    ctx.beginPath()
-    ctx.roundRect(wellLeft, wellTop, wellW, wellH, 10)
-    ctx.fill()
-    ctx.strokeStyle = pressure > 0 || goal ? col : '#536071'
-    ctx.lineWidth = goal ? 2 : 1
-    ctx.stroke()
-
-    const amount = values[l]
-    const pedalY = wellTop + wellH * 0.45
-    const pedalWidth = Math.min(wellW * 0.66, wellH * 0.72, 132)
-    drawPedal(ctx, cx, pedalY, amount, l, pedalWidth, scale)
-    text((l ? 'THROTTLE ' : 'BRAKE ') + pct(amount), cx, wellTop + wellH - 10, 7, col)
+    const bright = l ? '#86dcff' : '#ff8272'
+    drawPedal(ctx, cx, wellTop, wellW, wellH, pressure, l, col, bright, goal)
+    text((l ? 'THROTTLE ' : 'BRAKE ') + pct(pressure), cx, wellTop + wellH - 10, 7, bright)
 
     // Generous touch target around the pedal, not the pressure track itself.
     const region = new Path2D()
@@ -436,48 +422,123 @@ export function render(canvas, state) {
   }
 }
 
-function drawPedal(ctx, x, y, amount, lane, width, scale) {
-  const w = (lane ? 52 : 78) * (width / 92)
-  const h = (lane ? 92 : 76) * (width / 92)
-  const col = lane ? '#42aeff' : '#ff4135'
-  ctx.save()
-  ctx.translate(x, y + amount * 5)
-  ctx.scale(1, 1 - amount * 0.1)
-  ctx.fillStyle = '#04060a'
-  ctx.beginPath()
-  ctx.roundRect(-w / 2 - 4, -h / 2 - 3, w + 8, h + 8, 9)
-  ctx.fill()
-  const metal = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2)
-  metal.addColorStop(0, '#9ca7b4')
-  metal.addColorStop(0.35, '#596674')
-  metal.addColorStop(1, '#252d38')
-  ctx.beginPath()
-  ctx.roundRect(-w / 2, -h / 2, w, h, 7)
-  ctx.fillStyle = metal
-  ctx.fill()
-  ctx.save()
-  ctx.clip()
-  ctx.fillStyle = col + 'c0'
-  ctx.fillRect(-w / 2, h / 2 - h * amount, w, h * amount)
-  const cols = lane ? 2 : 4
-  const rows = lane ? 5 : 4
-  for (let row = 0; row < rows; row++)
-    for (let c = 0; c < cols; c++) {
-      const px = (c - (cols - 1) / 2) * (w / (cols + 0.4))
-      const py = (row - (rows - 1) / 2) * (h / (rows + 0.6))
-      ctx.beginPath()
-      ctx.arc(px, py, Math.max(1.7, w / 19), 0, Math.PI * 2)
-      ctx.fillStyle = '#10151c'
-      ctx.fill()
-      ctx.strokeStyle = '#ffffff22'
-      ctx.lineWidth = 1
-      ctx.stroke()
+function drawGuardrails(ctx, { horizon, range, far, half, h: layoutBottom }, travel) {
+  // Offsets and rail height grow with distance from the vanishing point.
+  const x = p => far + 5 + (half - far + 16) * p
+  const y = (p, lift) => horizon + range * p - (2 + 8 * p) * lift
+  for (const side of [-1, 1]) {
+    ctx.save()
+    ctx.scale(side, 1)
+    const end = (layoutBottom - horizon + 48) / range
+    const treeHeight = Math.min(range * 0.38, half * 0.8, 260)
+    const verge = p => x(p) + 10 + p * (12 + treeHeight * 0.36)
+    ctx.fillStyle = '#10282b'
+    ctx.beginPath()
+    ctx.moveTo(far, horizon)
+    ctx.lineTo(verge(0), horizon)
+    ctx.lineTo(verge(end), y(end, 0))
+    ctx.lineTo(far + (half - far) * end, y(end, 0))
+    ctx.fill()
+    // Keep each tree's size and shade stable as it passes the camera.
+    const density = 15
+    const phase = travel * density + (side < 0 ? 4.4 : 0)
+    const first = roadside.length - Math.floor(phase) % roadside.length
+    for (let j = 0; j < density * Math.sqrt(end); j++) {
+      const p = ((j + phase % 1) / density) ** 2
+      if (p > end) break
+      const tree = roadside[(first + j) % roadside.length]
+      if (!tree) continue
+      const [scale, setback] = tree
+      const sprite = setback > 0.1 ? shadedPine : pine
+      const h = Math.round((12 + treeHeight * p) * scale)
+      const w = Math.round(h * pine.width / pine.height)
+      const left = x(p) + 3 + p * (6 + treeHeight * setback)
+      ctx.globalAlpha = Math.min(1, p * 5)
+      ctx.drawImage(sprite, Math.round(left), Math.round(y(p, 0)) - h, w, h)
     }
-  ctx.restore()
-  ctx.beginPath()
-  ctx.roundRect(-w / 2, -h / 2, w, h, 7)
-  ctx.strokeStyle = amount > 0 ? col : '#9daab9'
-  ctx.lineWidth = 1.5
-  ctx.stroke()
+    ctx.globalAlpha = 1
+    const beam = (a, b, ink) => {
+      ctx.fillStyle = ink
+      ctx.beginPath()
+      ctx.moveTo(x(0), y(0, a))
+      ctx.lineTo(x(end), y(end, a))
+      ctx.lineTo(x(end), y(end, b))
+      ctx.lineTo(x(0), y(0, b))
+      ctx.closePath()
+      ctx.fill()
+    }
+    const offset = (travel * 12) % 1
+    for (let j = 0; j < Math.ceil(12 * Math.sqrt(end)); j++) {
+      const p = ((j + offset) / 12) ** 2
+      if (p > end) break
+      const size = 2 + 8 * p
+      ctx.fillStyle = '#151d2b'
+      ctx.fillRect(x(p) - size / 2, y(p, 4), size, size * 4)
+      ctx.fillStyle = '#8396af'
+      ctx.fillRect(x(p) - size / 2, y(p, 4), size * 0.6, size * 3.8)
+    }
+    beam(4, 1.4, '#09111f')
+    beam(3.8, 1.8, '#657695')
+    beam(3.8, 3.4, '#e1ecff')
+    beam(3, 2.6, '#394b68')
+    beam(2.4, 2, '#a3b6d2')
+    for (let j = 0; j < Math.ceil(12 * Math.sqrt(end)); j++) {
+      const p = ((j + offset) / 12) ** 2
+      if (p > end) break
+      const size = 2 + 8 * p
+      ctx.fillStyle = '#322333'
+      ctx.fillRect(x(p) - size * 0.65, y(p, 4.5), size * 1.3, size * 1.5)
+      ctx.fillStyle = '#ff932e'
+      ctx.fillRect(x(p) - size / 2, y(p, 4.35), size, size)
+      ctx.fillStyle = '#ffe694'
+      ctx.fillRect(x(p) - size / 2, y(p, 4.35), size, size * 0.4)
+    }
+    ctx.restore()
+  }
+}
+
+function drawPedal(ctx, cx, top, width, height, amount, lane, color, bright, goal) {
+  ctx.save()
+  ctx.translate(Math.round(cx), Math.round(top))
+  const bar = (x, y, w, h, ink) => {
+    ctx.fillStyle = ink
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
+  }
+  const panel = (w, y, h, cut, ink) => {
+    bar(-w / 2 + cut, y, w - cut * 2, h, ink)
+    const step = Math.round(cut / 2)
+    bar(-w / 2 + step, y + step, w - step * 2, h - step * 2, ink)
+    bar(-w / 2, y + cut, w, h - cut * 2, ink)
+  }
+  panel(width, 0, height, 6, '#050914')
+  panel(width - 4, 2, height - 4, 5, goal ? '#ffe566' : amount ? color : '#465778')
+  panel(width - 8, 4, height - 8, 4, '#10192c')
+  bar(-width / 2 + 9, height - 19, width - 18, 2, '#2b3854')
+
+  const room = height - 27
+  const unit = Math.min(room / 16, width / 30)
+  const w = (lane ? 10 : 16) * unit
+  const h = (lane ? 13 : 11) * unit
+  const y = 5 + (room - h) / 2 - unit
+  const shade = lane ? '#15559e' : '#a52138'
+  const travel = unit * 2
+  panel(w, y + travel, h, unit * 2, shade)
+  const faceY = y + amount * travel
+  panel(w, faceY, h, unit * 2, color)
+  bar(-w / 2 + unit * 2, faceY, w - unit * 4, unit, bright)
+  bar(-w / 2, faceY + unit * 2, unit, h - unit * 4, bright)
+  const rows = lane ? 4 : 3
+  for (let i = 0; i < rows; i++) {
+    const row = faceY + (h - (rows * 2.5 - 0.5) * unit) / 2 + i * unit * 2.5
+    bar(-w / 2 + unit * 2, row + unit, w - unit * 4, unit * 1.1, bright)
+    bar(-w / 2 + unit * 2, row, w - unit * 4, unit * 1.4, '#11192b')
+  }
+  for (const side of [-1, 1]) {
+    const x = side * (width / 2 - 17) - 5
+    for (let i = 0; i < 8; i++) {
+      bar(x, 5 + (7 - i) * room / 8, 10, Math.max(2, room / 8 - 2),
+        amount * 8 > i ? bright : '#303f5b')
+    }
+  }
   ctx.restore()
 }

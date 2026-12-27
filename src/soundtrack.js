@@ -2,6 +2,22 @@
 export function soundtrack() {
   let buffer, loading, source, volume, started, offset = 0
   let enabled = false
+  let download, retry, failures = 0
+
+  function preload() {
+    download ??= fetch('/music/Midnight%20Overtaking%20Lane.mp3', {
+      signal: AbortSignal.timeout?.(20000),
+    }).then(response => {
+      if (!response.ok) throw Error('Music unavailable')
+      return response.arrayBuffer()
+    }).catch(() => {
+      download = null
+      return null
+    })
+    return download
+  }
+  // Fetch during boot without creating an audio context before a user gesture.
+  preload()
 
   function start(ctx) {
     if (!enabled || source || !buffer) return
@@ -19,7 +35,9 @@ export function soundtrack() {
   return function sync(ctx, playing, reset = false) {
     enabled = playing
     if (!ctx) return
+    clearTimeout(retry)
     if (!playing) {
+      failures = 0
       if (source) {
         const now = ctx.currentTime
         offset = (offset + now - started) % buffer.duration
@@ -33,18 +51,24 @@ export function soundtrack() {
     }
     if (buffer) return start(ctx)
     if (loading) return
-    loading = fetch('/sunrise-split.mp3')
-      .then(response => {
-        if (!response.ok) throw Error('Music unavailable')
-        return response.arrayBuffer()
+    loading = preload()
+      .then(data => {
+        if (!data) throw Error('Music unavailable')
+        return ctx.decodeAudioData(data)
       })
-      .then(data => ctx.decodeAudioData(data))
       .then(decoded => {
         buffer = decoded
+        download = null
         start(ctx)
       })
       .catch(() => {
-        // Keep the game and its cues working offline. Retry on the next resume.
+        download = null
+        if (enabled && failures < 3) {
+          retry = setTimeout(() => sync(ctx, true), 500 * 2 ** failures)
+          failures++
+        }
+      })
+      .finally(() => {
         loading = null
       })
   }

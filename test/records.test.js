@@ -38,6 +38,33 @@ function report(accuracy = 100) {
     inputs: ['Pedales'],
   }
 }
+test('daily ranking keeps one best score per player', async () => {
+  const { dailyStore } = await import('../daily-store.js')
+  const board = dailyStore(null)
+  const day = utcDay()
+  const save = (id, score, username) =>
+    board.save({
+      id,
+      username,
+      receipt: randomUUID(),
+      report: { day, score, inputs: ['Pedales'] },
+    })
+  await save('1', 40, 'Low')
+  await save('2', 90, 'High')
+  await save('1', 70, 'Low')
+  await save('1', 20, 'Low')
+  for (let i = 3; i <= 12; i++) await save(String(i), 10 + i, 'P' + i)
+  const ranking = await board.top(day, '1')
+  assert.equal(ranking.top.length, 10)
+  assert.equal(ranking.top[0].name, 'High')
+  assert.equal(ranking.top[0].score, 90)
+  assert.equal(ranking.top[0].input, 'Pedals')
+  assert.equal(ranking.top[1].score, 70)
+  assert.equal(ranking.you, null)
+  const outside = await board.top(day, '3')
+  assert.equal(outside.you.id, '3')
+  assert.equal(outside.you.rank, 12)
+})
 test('UTC date offset and local records survive retries and midnight', () => {
   let time = 0
   const clock = dailyClock(() => time)

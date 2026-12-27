@@ -27,6 +27,18 @@ export default async function handler(req, res) {
     await recover()
     return send(200)
   }
+  if (action === 'ranking') {
+    if (req.method !== 'GET' && req.method !== 'POST') return send(405)
+    const day = utcDay()
+    if (!persistent) return send(200, { day, shared: false, top: [], you: null })
+    const raw = req.body?.id || req.query.id
+    const id = typeof raw === 'string' && /^\d{15,22}$/.test(raw) ? raw : ''
+    try {
+      return send(200, await store.top(day, id))
+    } catch {
+      return send(503)
+    }
+  }
   if (action === 'config') {
     const cleanup = process.env.DISCORD_BOT_TOKEN
       ? recover().catch(() => {})

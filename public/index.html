@@ -7,7 +7,7 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <title>Pedal Rush • Project.D</title>
-    <link rel="stylesheet" href="/app.css?v=97f7a32c80367ac7" />
+    <link rel="stylesheet" href="/app.css?v=891fb25db1507c34" />
   </head>
   <body>
     <div id="boot" role="status">
@@ -48,26 +48,28 @@
         >
       </nav>
     </header>
-    <section class="score">
-      <small>Score</small><strong id="score">000000</strong>
-      <div id="lives"></div>
-      <div class="metrics">
-        <div><small>Combo</small><b id="combo"></b></div>
-        <div><small>Accuracy</small><b id="acc"></b></div>
-      </div>
-    </section>
-    <section class="daily">
-      <small id="daily"></small><strong id="level"></strong>
-      <div class="metrics">
-        <div><small>Best</small><b id="best"></b></div>
-        <div><small>Boost</small><b id="mult"></b></div>
-      </div>
-    </section>
+    <div class="hud">
+      <section class="score">
+        <small>Score</small><strong id="score">000000</strong>
+        <div id="lives"></div>
+        <div class="metrics">
+          <div><small>Combo</small><b id="combo"></b></div>
+          <div><small>Accuracy</small><b id="acc"></b></div>
+        </div>
+      </section>
+      <section class="daily">
+        <small id="daily"></small><strong id="level"></strong>
+        <div class="metrics">
+          <div><small>Best</small><b id="best"></b></div>
+          <div><small>Boost</small><b id="mult"></b></div>
+        </div>
+      </section>
+    </div>
     <div class="corner">
       <small id="status"></small>
       <p id="device"></p>
     </div>
     <dialog id="modal"></dialog>
-    <script src="/app.js?v=b57de11b5c994798"></script>
+    <script src="/app.js?v=b613331370e2ec26"></script>
   </body>
 </html>

@@ -1,4 +1,5 @@
 ﻿import { recordKey } from './src/report.js'
+import { version } from './src/balance.js'
 import { randomUUID } from 'node:crypto'
 const endpoint =
   process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL
@@ -22,6 +23,25 @@ export async function redis(...command) {
 }
 const due = 'pedal:due:v2'
 const ttl = 3 * 86400
+const rankKey = (day) => 'pedal:rank:' + version + ':' + day
+const inputName = { Pedales: 'Pedals', Mando: 'Controller', Táctil: 'Touch' }
+function present(entry, rank) {
+  return {
+    rank,
+    id: entry.id,
+    name: entry.username || 'Player',
+    score: entry.report.score,
+    input:
+      (entry.report.inputs || [])
+        .map((item) => inputName[item] || item)
+        .join(' + ') || 'Input',
+  }
+}
+function ordered(entries) {
+  return entries.sort(
+    (a, b) => b.report.score - a.report.score || a.id.localeCompare(b.id),
+  )
+}
 // One best per player and UTC day. Schedule the new record atomically with the write.
 export function dailyStore(db) {
   const memory = new Map(),
@@ -43,21 +63,25 @@ export function dailyStore(db) {
  if old and cjson.decode(old).report.score>=tonumber(ARGV[1]) then return old end
  if old then redis.call('ZREM',KEYS[2],cjson.decode(old).receipt) end
  redis.call('SET',KEYS[1],ARGV[2],'EX',ARGV[3])
+ redis.call('ZADD',KEYS[4],ARGV[1],ARGV[7])
+ redis.call('EXPIRE',KEYS[4],ARGV[3])
  if ARGV[4]=='1' then
  redis.call('SET',KEYS[3],KEYS[1],'EX',ARGV[3])
  redis.call('ZADD',KEYS[2],ARGV[5],ARGV[6])
  end
  return ARGV[2]`,
-        3,
+        4,
         key,
         due,
         'pedal:job:' + receipt,
+        rankKey(report.day),
         report.score,
         JSON.stringify(record),
         ttl,
         channel ? 1 : 0,
         when,
         receipt,
+        id,
       )
       return JSON.parse(value)
     }
@@ -130,6 +154,59 @@ export function dailyStore(db) {
       }),
     )
   }
-  return { get, save, check, recover }
+  async function backfill(day) {
+    const key = rankKey(day)
+    const prefix = 'pedal:' + version + ':' + day + ':'
+    let cursor = '0'
+    do {
+      const page = await db('SCAN', cursor, 'MATCH', prefix + '*', 'COUNT', 100)
+      cursor = String(page?.[0] ?? '0')
+      for (const item of page?.[1] || []) {
+        const entry = await get(item)
+        if (entry?.id && entry.report?.day === day && entry.report.score)
+          await db('ZADD', key, entry.report.score, entry.id)
+      }
+    } while (cursor !== '0')
+    if (await db('ZCARD', key)) await db('EXPIRE', key, ttl)
+  }
+  async function top(day, viewer) {
+    const rows = []
+    if (db) {
+      const key = rankKey(day)
+      if (!(await db('ZCARD', key))) await backfill(day)
+      const ids = (await db('ZREVRANGE', key, 0, 20)) || []
+      for (const id of ids) {
+        const entry = await get(recordKey(id, day))
+        if (entry?.report?.day === day) rows.push(entry)
+        else await db('ZREM', key, id)
+      }
+      ordered(rows)
+    } else {
+      const now = Date.now()
+      for (const entry of memory.values())
+        if (entry.report?.day === day && entry.expires >= now) rows.push(entry)
+      ordered(rows)
+    }
+    const top = rows.slice(0, 10)
+    let you = null
+    if (viewer && !top.some((entry) => entry.id === viewer)) {
+      const entry = db
+        ? await get(recordKey(viewer, day))
+        : rows.find((item) => item.id === viewer)
+      if (entry?.report?.day === day) {
+        const rank = db
+          ? Number(await db('ZREVRANK', rankKey(day), viewer)) + 1
+          : rows.findIndex((item) => item.id === viewer) + 1
+        if (rank > 10) you = present(entry, rank)
+      }
+    }
+    return {
+      day,
+      shared: true,
+      top: top.map((entry, i) => present(entry, i + 1)),
+      you,
+    }
+  }
+  return { get, save, check, recover, top }
 }
 export const store = dailyStore(persistent ? redis : null)

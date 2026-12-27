@@ -7,7 +7,6 @@ import { dailyClock, localRecords, submissions } from './records.js'
 import { clamp, dailyLevels, target } from './challenge.js'
 import { render } from './stage.js'
 import { bindControls } from './controls.js'
-import { loadLaunchAdmin } from './launch-admin.js'
 import { DiscordSDK } from '@discord/embedded-app-sdk'
 document.documentElement.classList.toggle(
   'discord-embedded',
@@ -16,12 +15,11 @@ document.documentElement.classList.toggle(
 )
 const music = soundtrack()
 let postAccess,
-  adminAccess,
+  playerAccess,
   sdk,
   session,
-  discordConnection = 'connecting',
   prefix = 'demo-',
-  profile = 'Local practice'
+  profile = 'Guest'
 async function post(path, data) {
   const payload = JSON.stringify(data)
   const r = await fetch(path, {
@@ -42,11 +40,7 @@ async function post(path, data) {
 async function connect() {
   const { id, autoResults, utc } = await (await fetch('/config')).json()
   clock.sync(utc)
-  if (!id || !new URLSearchParams(location.search).has('frame_id')) {
-    discordConnection = 'outside'
-
-    return
-  }
+  if (!id || !new URLSearchParams(location.search).has('frame_id')) return
   sdk = new DiscordSDK(id)
   await sdk.ready()
   const { code } = await sdk.commands.authorize({
@@ -61,8 +55,7 @@ async function connect() {
     access_token: data.access_token,
   })
   if (!auth) throw Error()
-  adminAccess = data.access_token
-  discordConnection = 'connected'
+  playerAccess = data.access_token
   if (autoResults && sdk.guildId && sdk.instanceId) {
     postAccess = data.access_token
   }
@@ -294,10 +287,15 @@ function begin() {
 function compactMenu() {
   return innerWidth <= 900 || innerHeight <= 720
 }
+function audioBlocked() {
+  return mode === 'run' && sound && audio?.state !== 'running'
+}
 function soundLabel() {
+  const blocked = audioBlocked()
+  $('sound').setAttribute('aria-label', blocked ? 'Enable audio' : sound ? 'Mute' : 'Unmute')
   $('sound').textContent = compactMenu()
-    ? '♪'
-    : '♪ ' + (sound ? 'ON' : 'OFF')
+    ? blocked ? '♪!' : '♪'
+    : '♪ ' + (blocked ? 'ENABLE' : sound ? 'ON' : 'OFF')
   $('sound').style.opacity = sound ? '1' : '0.45'
 }
 function startLabel(kind) {
@@ -315,13 +313,31 @@ function startLabel(kind) {
           ? 'PLAY'
           : 'PLAY ▸'
 }
-function resume() {
+function enableAudio() {
+  if (!sound) return
   try {
-    audio ??= new AudioContext()
-    audio.resume()
-    music(audio, sound)
-  } catch {}
+    if (!audio || audio.state === 'closed') {
+      audio = new AudioContext()
+      audio.onstatechange = soundLabel
+    }
+    if (audio.state !== 'running') audio.resume().catch(soundLabel)
+  } catch {
+    soundLabel()
+  }
+}
+// A pedal or controller can start a run without a browser activation gesture.
+function unlockAudio(event) {
+  if (event.target === $('sound') || !sound || audio?.state === 'running') return
+  enableAudio()
+  if (mode === 'run') music(audio, true)
+}
+addEventListener('pointerup', unlockAudio)
+addEventListener('keydown', unlockAudio)
+function resume() {
   mode = 'run'
+  enableAudio()
+  music(audio, sound)
+  soundLabel()
   lastFrame = now()
   startLabel('pause')
 }
@@ -329,6 +345,7 @@ function pause() {
   if (mode !== 'run') return
   mode = 'pause'
   music(audio, false)
+  soundLabel()
   clearControls()
   startLabel('resume')
 }
@@ -347,7 +364,8 @@ $('wide').onclick = () =>
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen?.()
 $('sound').onclick = () => {
-  sound = !sound
+  sound = audioBlocked() || !sound
+  enableAudio()
   music(audio, sound && mode === 'run')
   soundLabel()
 }
@@ -358,19 +376,102 @@ window.onblur = () => {
 document.onvisibilitychange = () => {
   if (document.hidden) window.onblur()
 }
-$('help').onclick = () => {
+const escapeHtml = (value) =>
+  String(value).replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[char],
+  )
+const playerId = () => {
+  const id = prefix.endsWith('-') ? prefix.slice(0, -1) : ''
+  return /^\d{15,22}$/.test(id) ? id : ''
+}
+let rankingFrom = 'help',
+  lastRecord = false
+function showHelp() {
   pause()
-  show(`<small class="hot">DAILY CHALLENGE · UTC</small><h2>PEDAL RUSH</h2>
- <div id="launch-admin"></div>
- <p>Fill the road up to the white line before the timer empties. Stay in the highlighted band.</p>
- <p>Use calibrated pedals, LT / RT triggers, or swipe up from either pedal. Swipe down to reduce pressure. Lift your finger to return to 0%.</p>
- <p><b>HIT</b> · Reach the pressure quickly without overshooting.<br><b>HOLD</b> · Stay steady for 1.5–4 seconds.<br><b>TRAIL</b> · Follow the brake down to zero.<br><b>BUILD</b> · Start at zero and follow the throttle up.<br><b>SWITCH</b> · Brake, trail to zero, then build throttle without overlap.</p>
- <p>Start with both pedals released. Follow the moving line. You have 0.3 s to correct mistakes. Release both pedals when prompted.</p>
- <p>Perfect 98% +100 · Great 95% +75 · Good 90% +50 · OK 80% +25. Every 5 successes adds one multiplier up to ×5. A miss resets your combo and costs one life. Three misses end the run.</p>
- <p>Retry the same UTC challenge all day. Launch from /pedalrush to share new daily records automatically on exit.</p>
- <p>Daily best · ${infiniteBest()} pts</p><button class="full primary" id="close">Got it</button>`)
+  show(`<small class="hot">PEDAL RUSH</small>
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">HOW TO PLAY</h2>
+      <p>Start with both pedals released. Reach the white line in time. Stay in the band and release when prompted.</p>
+      <div class="guide-pedals"><b>BRAKE · LT</b><b>THROTTLE · RT</b></div>
+      <p>Touch the pedal and swipe up to press, down to ease off. Lift to release.</p>
+      <p>Calibrate sim pedals before playing.</p>
+      <h3>CHALLENGES</h3>
+      <dl>
+        <dt>HIT</dt><dd>Hit the line quickly.</dd>
+        <dt>HOLD</dt><dd>Keep the pressure steady.</dd>
+        <dt>TRAIL</dt><dd>Ease off the brake as the line drops.</dd>
+        <dt>BUILD</dt><dd>Add throttle as the line rises.</dd>
+        <dt>SWITCH</dt><dd>Brake, ease off completely, then add throttle.</dd>
+      </dl>
+      <h3>SCORE &amp; LIVES</h3>
+      <p>Accuracy earns points. Every ${rules.comboStep} hits in a row raise your multiplier up to ×${rules.maxMultiplier}. A miss resets your combo and costs one of your ${rules.lives} lives.</p>
+    </section>
+    <div class="row guide-actions"><button id="rank">Top 10</button><button class="primary" id="close">Got it</button></div>`)
+  $('rank').onclick = () => openRanking('help')
   $('close').onclick = () => dlg.close()
-  loadLaunchAdmin({ adminAccess, discordConnection })
+}
+$('help').onclick = showHelp
+function rankRow(row, you) {
+  return `<li class="${you ? 'you' : ''}"><b>${row.rank}</b><span>${escapeHtml(row.name)}<span class="input">${escapeHtml(row.input)}</span></span><strong>${row.score}</strong></li>`
+}
+function paintRanking(data) {
+  const note = $('rankNote'),
+    board = $('board')
+  if (!note || !board) return
+  const dayLabel = (data.day || day || '').slice(8) + '/' + (data.day || day || '').slice(5, 7)
+  const stamp = dlg.querySelector('small')
+  if (stamp && data.day) stamp.textContent = 'DAILY · ' + dayLabel
+  if (!data.shared) {
+    board.innerHTML = ''
+    note.textContent =
+      'Daily best · ' +
+      infiniteBest() +
+      ' pts. The leaderboard is unavailable in this session.'
+    return
+  }
+  const me = playerId()
+  board.innerHTML =
+    data.top.map((row) => rankRow(row, row.id === me)).join('') +
+    (data.you ? rankRow(data.you, true) : '')
+  note.textContent = data.top.length
+    ? data.you
+      ? 'You · #' + data.you.rank
+      : ''
+    : 'No scores yet.'
+}
+async function loadRanking() {
+  const id = playerId()
+  const read = () => post('/ranking', id ? { id } : {})
+  let data = await read()
+  const mine =
+    data.top?.find((row) => row.id === id) ||
+    (data.you?.id === id ? data.you : null)
+  if (id && data.shared && infiniteBest() > (mine?.score || 0)) {
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    data = await read()
+  }
+  return data
+}
+async function openRanking(from) {
+  rankingFrom = from
+  show(
+    '<small class="hot">DAILY · UTC</small><h2>TOP 10</h2><p id="rankNote">Loading…</p><ol class="board" id="board"></ol><button class="full" id="rankBack">Back</button>',
+  )
+  $('rankBack').onclick = () =>
+    rankingFrom === 'results' ? paintResults() : showHelp()
+  try {
+    paintRanking(await loadRanking())
+  } catch {
+    if ($('rankNote')) $('rankNote').textContent = 'Ranking unavailable.'
+  }
 }
 function rememberRun() {
   if (!usedInputs.size && !connected && tactile) usedInputs.add('Táctil')
@@ -380,7 +481,7 @@ function rememberRun() {
         ? 'Mando'
         : 'Pedales',
     )
-  if (!usedInputs.size || (!session && !adminAccess)) return
+  if (!usedInputs.size || (!session && !playerAccess)) return
   const [brake, gas] = controlScores()
   const report = {
     version,
@@ -398,13 +499,20 @@ function rememberRun() {
   }
   queue.save({
     key: session,
-    access: adminAccess,
+    access: playerAccess,
     instance: postAccess && points > infiniteBest() ? sdk.instanceId : null,
     report,
   })
 }
 function results(record) {
   rememberRun()
+  lastRecord = record
+  records.record(prefix, day, points)
+  update()
+  paintResults()
+}
+function paintResults() {
+  const record = lastRecord
   const input = [...usedInputs].map((i) => icons[i]).join(' + ') || 'No input'
   const accuracy = $('acc').textContent,
     marks = history
@@ -434,17 +542,18 @@ function results(record) {
  <p>${caption}</p><div style="display:grid;grid-template-columns:repeat(11,1fr);gap:4px">${marks.map((r) => '<div style="height:16px;border-radius:3px;background:' + ['#ff4135', '#42aeff', '#414754'][r] + '"></div>').join('')}</div>
  <p>🟥 Brake · 🟦 Throttle · ◼ Crash</p>
  <p id="sync" style="font-size:13px;margin:12px 0 0"></p>
- <div class="row"><button class="full primary" id="again">Play again</button><button class="full" id="end">Back</button></div>`)
+ <div class="row"><button class="full primary" id="again">Play again</button><button class="full" id="end">Back</button></div>
+ <button class="full" id="rank">Top 10</button>`)
 
-  records.record(prefix, day, points)
-  update()
   $('sync').textContent = 'Daily best · ' + infiniteBest() + ' pts'
   $('again').onclick = begin
   $('end').onclick = () => dlg.close()
+  $('rank').onclick = () => openRanking('results')
 }
 function show(html) {
   clearControls()
   dlg.innerHTML = html
+  dlg.scrollTop = 0
   if (!dlg.open) dlg.showModal()
 }
 dlg.onclose = () => {
@@ -454,7 +563,7 @@ dlg.onclose = () => {
 $('setup').onclick = () => {
   pause()
   show(
-    '<small class="hot">Settings</small><h2>PEDALS</h2><p>Connect your sim pedals before opening the game. Press a wheel button and move the pedals. Release both and keep the wheel still.</p><div id="live"></div><button id="cal" class="primary full">CALIBRATE</button><button class="full" id="clear">Clear calibration</button><button class="full" id="close">Close</button>',
+    '<small class="hot">Calibration</small><h2>PEDALS</h2><p>Connect your sim pedals before opening the game. Press a wheel button and move the pedals. Release both and keep the wheel still.</p><div id="live"></div><button id="cal" class="primary full">CALIBRATE</button><button class="full" id="clear">Clear calibration</button><button class="full" id="close">Close</button>',
   )
   $('clear').onclick = () => {
     map = null
@@ -498,13 +607,8 @@ function inputs() {
     ks = Object.keys(a)
   if ($('live') && dlg.open) {
     $('live').textContent = ks.length
-      ? [...new Set(ks.map((k) => k.split('|')[0]))].join('\n') +
-        '\n' +
-        ks
-          .filter((k) => k.includes('|E'))
-          .map((k) => k.split('|')[1] + ' ' + a[k].toFixed(2))
-          .join('  ')
-      : 'No signal. On Windows, check joy.cpl and open in Chrome or Edge.'
+      ? 'Device detected. Release both pedals to begin.'
+      : 'No device detected. Check the connection and press a wheel button.'
     $('cal').disabled = !ks.length
   }
   if (cal && dlg.open) {
@@ -523,9 +627,7 @@ function inputs() {
       $('travel').style.width = 100 * clamp(frac) + '%'
       $('info').textContent = same
         ? 'Same pedal. Cancel and try again.'
-        : k.split('|')[1] +
-          ' · ' +
-          (frac < 0.09 ? 'Ready' : 'Release the pedal')
+        : frac < 0.09 ? 'Ready' : 'Release the pedal'
       $('next').disabled = same || !(frac < 0.09)
     }
   }
@@ -680,11 +782,10 @@ const scanTimer = setInterval(() => {
 scanPads()
 Promise.race([connect(), new Promise((_, reject) => setTimeout(reject, 20000))])
   .catch(() => {
-    discordConnection = 'disconnected'
-    profile = 'Disconnected · local'
+    profile = 'Offline'
   })
   .finally(() => {
     linked = true
-    bootNote(connected ? 'Pedals ready' : 'Checking Discord and pedals…', 92)
+    bootNote(connected ? 'Pedals ready' : 'Opening Pedal Rush…', 92)
     finishBoot()
   })
