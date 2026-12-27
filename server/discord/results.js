@@ -150,28 +150,29 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
   const path = '/channels/' + channel + '/messages'
   const day = r.day,
     title = '🏆 Top 10 · ' + day,
+    driverTitle = 'Pedal Rush · Driver · ' + day + ' · ' + id,
     legacyTitle = 'Pedal Rush · Control v2 · ' + day
   const key = channel + title
   return await withCard(key, async () => {
     const cache = cards.get(key)
-    const isCard = (m) =>
+    const isBoard = (m) =>
       Boolean(CLIENT_ID) &&
       (m?.author?.id === CLIENT_ID || m?.application_id === CLIENT_ID) &&
-      (m.embeds?.[1]?.title === title || m.embeds?.[0]?.title === legacyTitle)
+      (m.embeds?.[1]?.title === title || m.embeds?.[0]?.title === title)
     const ref = cache?.id
     let prior
     if (typeof ref === 'string' && /^\d{15,22}$/.test(ref)) {
       const message = await request(path + '/' + ref).catch((e) => {
         if (e.status !== 404) throw e
       })
-      if (isCard(message)) prior = message
+      if (isBoard(message)) prior = message
     }
     if (!prior) {
       let before = ''
       const start = Date.parse(day + 'T00:00:00Z')
       for (let page = 0; page < 6; page++) {
         const recent = await request(path + '?limit=100' + before)
-        prior = recent.find(isCard)
+        prior = recent.find(isBoard)
         if (
           prior ||
           recent.length < 100 ||
@@ -195,13 +196,9 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
         icon: match[3].trim().replace(/🏎️?|🏁/gu, devices.Pedales.emoji),
       })
     const previous = ranking.get(id)?.score
-    if (previous !== undefined && previous >= r.score) return true
-
     const inputs = [...new Set(r.inputs)].map(i => devices[i])
-    ranking.set(id, {
-      score: r.score,
-      icon: inputs.map(i => i.emoji).join(''),
-    })
+    if (previous === undefined || r.score > previous)
+      ranking.set(id, { score: r.score, icon: inputs.map(i => i.emoji).join('') })
     const top = [...ranking]
       .sort((a, b) => b[1].score - a[1].score)
       .slice(0, 10)
@@ -220,6 +217,7 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
       ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.png?size=128`
       : null
     const driver = {
+      title: driverTitle,
       author: { name: (username || 'Driver') + ' · Personal best today on this server' },
       color: 0xffe566,
     }
@@ -238,17 +236,10 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
         (r.reactionMs ? ` · Reaction ${r.reactionMs} ms` : ''),
     ].join('\n')
     const payload = {
-      components: [playButton],
       allowed_mentions: { parse: [] },
       attachments: [],
     }
-    if (!prior) {
-      payload.enforce_nonce = true
-      payload.nonce = createHash('sha256').update(channel + title).digest('hex').slice(0, 24)
-    }
-    const send = body => prior
-      ? request(path + '/' + prior.id, 'PATCH', body)
-      : request(path, 'POST', body)
+    const sendDriver = body => request(path, 'POST', body)
     let written
     // Keep text results available on hosts without the native renderer.
     const image = await import('./card.js')
@@ -263,16 +254,21 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
         attachments: [{ id: 0, filename, description: description.replace(`<@${id}>`, username || 'Driver') }],
       }))
       form.append('files[0]', new Blob([image], { type: 'image/png' }), filename)
-      written = await send(form).catch(error => {
+      written = await sendDriver(form).catch(error => {
         if (![400, 403, 413].includes(error.status)) throw error
       })
     }
     if (!written) {
       if (avatarUrl) driver.thumbnail = { url: avatarUrl }
-      written = await send({ ...payload, embeds: [{ ...driver, description }, board] })
+      written = await sendDriver({ ...payload, embeds: [{ ...driver, description }] })
     }
+    const boardPayload = { allowed_mentions: { parse: [] }, embeds: [board] }
+    const sendBoard = body => prior
+      ? request(path + '/' + prior.id, 'PATCH', body)
+      : request(path, 'POST', body)
+    const boardMessage = await sendBoard(boardPayload)
     if (cards.size >= 256) cards.delete(cards.keys().next().value)
-    cards.set(key, { id: written.id, ranking })
+    cards.set(key, { id: boardMessage.id, ranking })
     return true
   })
 }
