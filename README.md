@@ -61,7 +61,7 @@ During tracking, you have **0.3 seconds** to get back into the band. Missing the
 
 Open **How to play → Top 10** to see the shared daily standings. Each player holds one spot. If you finish outside the top ten, your own position appears below the leaders.
 
-The bot keeps a separate **channel Top 10**. When you set a new personal best in an enabled server channel and leave the Activity, the bot updates the daily message with your driver card and the standings. Your name, avatar, controls and performance may be visible to others. The results grid uses red for braking, blue for throttle and grey for misses.
+The bot keeps a separate **channel Top 10**. Your first positive score of the day in each server counts as a personal best, even if you scored higher elsewhere. When you beat your daily best for that server and leave the Activity, the bot updates the message in the channel where you played. All channels in the same server share your personal best. Your name, avatar, controls and performance may be visible to others. The results grid uses red for braking, blue for throttle and grey for misses.
 
 <details>
   <summary>Preview the leaderboard and Discord results with sample data</summary>

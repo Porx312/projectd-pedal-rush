@@ -79,11 +79,11 @@ See Discord's guides to [building an Activity](https://docs.discord.com/develope
 1. Open `/config` on your deployment. Check the app ID, `setup`, `persistent` and `autoResults`. The last two flags indicate that variables are present. They do not prove that Redis is reachable or that the bot can post.
 2. Open `/ranking`. A working database returns HTTP 200 with `shared: true`. An empty `top` array is normal before the first score of the UTC day.
 3. Run `/pedalrush` in the intended test channel. Select **Play now!**, finish a run with a positive score, then check **How to play → Top 10**.
-4. Leave the Activity. A new daily personal best should update the driver card and channel standings. Repeating the same score should leave the message unchanged.
+4. Leave the Activity. A new daily personal best for that server should update the driver card and channel standings. Repeating the same score should leave the message unchanged. Try a lower positive score in a second test server. Its first card should appear there while the in-game leaderboard keeps the higher score.
 
 ## Recovery and retention
 
-Each completed run gets a receipt. The server verifies the Discord account and checks the reported grades, points, combo and challenge sequence. It stores the best score by rules version, UTC start date and player ID. Sessions last one hour. Daily records and pending delivery keys expire after three days. Channel posts can remain visible longer.
+Each completed run gets a receipt. The server verifies the Discord account and checks the reported grades, points, combo and challenge sequence. It stores the global best by rules version, UTC start date and player ID. For verified server runs, it tracks a separate best per Discord server and queues delivery to the channel where the player earned it. Only a higher score in that same server replaces its pending delivery. Sessions last one hour. Daily records and pending delivery keys expire after three days. Channel posts can remain visible longer.
 
 On exit the client sends the receipt. If delivery is interrupted, `/config` checks due records after 90 seconds. Recovery checks whether the player is still in the Activity and processes up to eight pending deliveries per call.
 
@@ -97,7 +97,7 @@ For recovery without new visits, schedule a private `GET /recover` request every
 | Activity opens as a guest | Check the root mapping, OAuth settings, `CLIENT_ID`, `CLIENT_SECRET` and the `/login` response. |
 | `shared: false` | Check both variables in one Redis credential pair and redeploy. |
 | `/ranking` returns HTTP 503 | Inspect the response's `error` field. Check the HTTPS URL for `storage_url`, the token for `storage_auth` and provider usage for `storage_limit`. For timeouts or command failures, inspect the Vercel function logs. |
-| Scores appear in game but no channel card appears | Verify the bot is in the server, the channel still has a recent Pedal Rush message and the player beat their daily best. Direct messages and browser practice do not publish cards. |
+| Scores appear in game but no channel card appears | Verify the bot is in the server, the channel still has a recent Pedal Rush message and the player beat their daily best for that server. Direct messages and browser practice do not publish cards. |
 | The card is text only | Check **Attach Files**, the native canvas dependency and the bundled pixel font. |
 | A second daily message appears | The bot searches recent channel history. An older card can fall outside that search window. |
 

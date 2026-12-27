@@ -52,7 +52,7 @@ export function channelCard() {
   return {
     embeds: [{
       title: 'Pedal Rush · Daily challenge',
-      description: 'Match the line. Build a combo. Climb the **Top 10**.\n\nBeat your daily best and your driver card appears here when you leave the game.',
+      description: 'Match the line. Build a combo. Climb the **Top 10**.\n\nSet a new daily personal best on this server to share your driver card here when you leave.',
       color: 0xffe566,
       footer: {text: channelMark}
     }],

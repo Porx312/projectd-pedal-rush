@@ -557,7 +557,7 @@ function rememberRun() {
   queue.save({
     key: session,
     access: playerAccess,
-    instance: postAccess && points > infiniteBest() ? sdk.instanceId : null,
+    instance: postAccess && points > 0 ? sdk.instanceId : null,
     report,
   })
 }

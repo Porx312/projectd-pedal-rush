@@ -75,7 +75,7 @@ function ordered(entries) {
     (a, b) => b.report.score - a.report.score || a.id.localeCompare(b.id),
   )
 }
-// One best per player and UTC day. Schedule the new record atomically with the write.
+// Only global records belong to the ranking. Each guild owns its delivery receipts.
 export function dailyStore(db) {
   const memory = new Map(),
     jobs = new Map(),
@@ -85,50 +85,69 @@ export function dailyStore(db) {
     return memory.get(key)
   }
   async function save(record) {
-    const { id, report, channel, receipt } = record,
-      key = recordKey(id, report.day)
+    const { id, report, guild, channel, receipt } = record
+    const key = recordKey(id, report.day)
+    const guildKey = guild && channel ? 'pedal:guild:' + guild + ':' + key : null
     const when = Date.now() + 90000
     if (db) {
       const value = await db(
         'EVAL',
         `
- local old=redis.call('GET',KEYS[1])
- if old and cjson.decode(old).report.score>=tonumber(ARGV[1]) then return old end
- if old then redis.call('ZREM',KEYS[2],cjson.decode(old).receipt) end
- redis.call('SET',KEYS[1],ARGV[2],'EX',ARGV[3])
- redis.call('ZADD',KEYS[4],ARGV[1],ARGV[7])
- redis.call('EXPIRE',KEYS[4],ARGV[3])
- if ARGV[4]=='1' then
- redis.call('SET',KEYS[3],KEYS[1],'EX',ARGV[3])
- redis.call('ZADD',KEYS[2],ARGV[5],ARGV[6])
+ local score = tonumber(ARGV[1])
+ local global = redis.call('GET', KEYS[1])
+ local best = global and cjson.decode(global).report.score or 0
+ if score > best then
+   best = score
+   redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+   redis.call('ZADD', KEYS[4], score, ARGV[4])
+   redis.call('EXPIRE', KEYS[4], ARGV[3])
  end
- return ARGV[2]`,
-        4,
+ if not KEYS[5] then return {best, 0} end
+ local old = redis.call('GET', KEYS[5])
+ if old then
+   local prior = cjson.decode(old)
+   if prior.report.score >= score then
+     if prior.receipt == ARGV[6] and not prior.posted then return {best, 1} end
+     return {best, 0}
+   end
+   redis.call('ZREM', KEYS[2], prior.receipt)
+ end
+ redis.call('SET', KEYS[5], ARGV[2], 'EX', ARGV[3])
+ redis.call('SET', KEYS[3], KEYS[5], 'EX', ARGV[3])
+ redis.call('ZADD', KEYS[2], ARGV[5], ARGV[6])
+ return {best, 1}`,
+        guildKey ? 5 : 4,
         key,
         due,
         'pedal:job:' + receipt,
         rankKey(report.day),
+        ...(guildKey ? [guildKey] : []),
         report.score,
         JSON.stringify(record),
         ttl,
-        channel ? 1 : 0,
+        id,
         when,
         receipt,
-        id,
       )
-      return JSON.parse(value)
+      return { best: Number(value[0]), queued: Number(value[1]) === 1 }
     }
     for (const [id, entry] of memory)
       if (entry.expires < Date.now()) {
-        jobs.delete(entry.receipt)
+        if (jobs.get(entry.receipt)?.key === id) jobs.delete(entry.receipt)
         memory.delete(id)
       }
-    const old = memory.get(key)
-    if (old && old.report.score >= report.score) return old
+    const previous = memory.get(key)?.report.score || 0
+    const best = Math.max(previous, report.score)
+    const expires = Date.now() + ttl * 1000
+    if (report.score > previous) memory.set(key, { ...record, expires })
+    if (!guildKey) return { best, queued: false }
+    const old = memory.get(guildKey)
+    if (old && old.report.score >= report.score)
+      return { best, queued: old.receipt === receipt && !old.posted }
     if (old) jobs.delete(old.receipt)
-    memory.set(key, { ...record, expires: Date.now() + ttl * 1000 })
-    if (channel) jobs.set(receipt, { key, when })
-    return record
+    memory.set(guildKey, { ...record, expires })
+    jobs.set(receipt, { key: guildKey, when })
+    return { best, queued: true }
   }
   async function finish(receipt) {
     if (db) await db('ZREM', due, receipt)
@@ -216,8 +235,8 @@ export function dailyStore(db) {
       ordered(rows)
     } else {
       const now = Date.now()
-      for (const entry of memory.values())
-        if (entry.report?.day === day && entry.expires >= now) rows.push(entry)
+      for (const [key, entry] of memory)
+        if (entry.expires >= now && key === recordKey(entry.id, day)) rows.push(entry)
       ordered(rows)
     }
     const top = rows.slice(0, 10)

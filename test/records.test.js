@@ -133,11 +133,36 @@ test('save immediately, retry network failure and send receipt only at exit', as
     day,
   })
 })
+test('guild deliveries are independent of each other and the global daily best', async () => {
+  const { dailyStore } = await import('../server/daily-store.js')
+  const board = dailyStore()
+  const run = (score, guild, channel) => ({
+    id: 'player', guild, channel, receipt: randomUUID(), report: { day, score },
+  })
+  const first = run(1500, 'A', 'one')
+  const second = run(1200, 'B', 'two')
+  const improved = run(1300, 'B', 'three')
+  assert.deepEqual(await board.save(first), { best: 1500, queued: true })
+  assert.deepEqual(await board.save(second), { best: 1500, queued: true })
+  assert.equal((await board.save(second)).queued, true)
+  assert.equal((await board.save(run(1200, 'B', 'three'))).queued, false)
+  assert.deepEqual(await board.save(improved), { best: 1500, queued: true })
+  assert.deepEqual(await board.save(run(1800)), { best: 1800, queued: false })
+  const sent = []
+  await board.recover(async record => {
+    sent.push(record.channel)
+    return true
+  }, Date.now() + 100000)
+  assert.deepEqual(sent.sort(), ['one', 'three'])
+  assert.equal((await board.save(improved)).queued, false)
+  assert.deepEqual((await board.top(day)).top.map(row => row.score), [1800])
+})
 test('server retains only best and recovers pending records exactly once', async () => {
   const { dailyStore } = await import('../server/daily-store.js')
   const s = dailyStore()
   const entry = {
     id: 'a',
+    guild: 'guild',
     channel: 'channel',
     report: report(90),
     receipt: randomUUID(),
@@ -168,10 +193,9 @@ test('Discord posts only records to verified instance channel, patches on improv
   const ctx = avatar.getContext('2d')
   ctx.fillStyle = '#339966'
   ctx.fillRect(0, 0, 128, 128)
-  const channel = '999999999999999999',
-    instance = 'test-instance',
+  let channel = '999999999999999999', guild = '111111111111111111'
+  const instance = 'test-instance',
     id = '555555555555555555'
-  const path = '/channels/' + channel + '/messages'
   const writes = []
   let allowImages = true
   let card,
@@ -180,6 +204,7 @@ test('Discord posts only records to verified instance channel, patches on improv
     if (url === `https://cdn.discordapp.com/avatars/${id}/${'a'.repeat(32)}.png?size=128`)
       return new Response(await avatar.encode('png'))
     const route = new URL(url).pathname.replace('/api/v10', '')
+    const path = '/channels/' + channel + '/messages'
     let data
     if (route === '/oauth2/@me')
       data = {
@@ -191,7 +216,7 @@ test('Discord posts only records to verified instance channel, patches on improv
         instance_id: instance,
         application_id: process.env.CLIENT_ID,
         users: member ? [id] : [],
-        location: { kind: 'gc', channel_id: channel, guild_id: 'guild' },
+        location: { kind: 'gc', channel_id: channel, guild_id: guild },
       }
     else if (route === '/channels/' + channel) data = { id: channel }
     else if (route === path && options.method === 'GET')
@@ -285,4 +310,15 @@ test('Discord posts only records to verified instance channel, patches on improv
   await publish({ receipt: outstanding.receipt, action: 'leave' }, send)
   assert.equal(writes.length, 3)
   assert.equal((await save(100)).queued, false)
+  member = true
+  guild = '333333333333333333'
+  channel = '888888888888888888'
+  card = null
+  const other = await save(90)
+  assert.equal(other.best, 100)
+  assert.equal(other.queued, true)
+  await publish({ receipt: other.receipt, action: 'leave' }, send)
+  assert.deepEqual(writes, ['POST', 'PATCH', 'PATCH', 'POST'])
+  assert.match(card.embeds[1].description, /50 pts/)
+  assert.equal((await save(90)).queued, false)
 })

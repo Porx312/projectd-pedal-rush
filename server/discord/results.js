@@ -77,7 +77,7 @@ export async function publish(
     const auth = await request('/oauth2/@me', 'GET', undefined, access)
     const user = auth.user
     if (auth.application?.id !== CLIENT_ID || !user?.id) return send(401)
-    let channel = null
+    let channel = null, guild = null
     if (
       DISCORD_BOT_TOKEN &&
       typeof instance === 'string' &&
@@ -90,11 +90,13 @@ export async function publish(
         active?.application_id === CLIENT_ID &&
         active.instance_id === instance &&
         active.location?.kind === 'gc' &&
-        active.location.guild_id &&
+        /^\d{15,22}$/.test(active.location.guild_id) &&
         participating(active, user.id) &&
         /^\d{15,22}$/.test(active.location.channel_id)
-      )
+      ) {
         channel = active.location.channel_id
+        guild = active.location.guild_id
+      }
     }
     const {
       day,
@@ -110,10 +112,11 @@ export async function publish(
       marks,
     } = report
     if (!score) return send(200, { best: 0, queued: false })
-    const best = await store.save({
+    const result = await store.save({
       id: user.id,
       username: user.global_name || user.username,
       avatar: user.avatar,
+      guild,
       channel,
       instance: channel ? instance : null,
       receipt,
@@ -131,10 +134,7 @@ export async function publish(
         marks,
       },
     })
-    return send(200, {
-      best: best.report.score,
-      queued: !!channel && best.receipt === receipt && !best.posted,
-    })
+    return send(200, result)
   } catch (err) {
     return send([401, 403, 429].includes(err.status) ? err.status : 503)
   }
@@ -220,7 +220,7 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
       ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.png?size=128`
       : null
     const driver = {
-      author: { name: (username || 'Driver') + ' · New daily best' },
+      author: { name: (username || 'Driver') + ' · Personal best today on this server' },
       color: 0xffe566,
     }
     const board = {
