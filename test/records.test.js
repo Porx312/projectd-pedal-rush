@@ -36,6 +36,7 @@ function report(accuracy = 100) {
     combo: 1,
     trace: [accuracy * 10, 0, 0, 0],
     inputs: ['Pedales'],
+    reactionMs: 285,
   }
 }
 test('daily ranking keeps one best score per player', async () => {
@@ -96,6 +97,8 @@ test('server replays the daily marks and rejects malformed or unfinished runs', 
     { day: '2021-11-11' },
     { inputs: ['Teclado'] },
     { inputs: ['Raton'] },
+    { reactionMs: -1 },
+    { reactionMs: 'fast' },
   ]) {
     assert.equal(valid({ ...r, ...change }), false)
   }
@@ -155,20 +158,28 @@ test('Discord posts only records to verified instance channel, patches on improv
   process.env.CLIENT_ID = '123456789012345678'
   process.env.DISCORD_BOT_TOKEN = 'fake'
   const { publish, recover } = await import('../discord-results.js')
+  const { createCanvas, loadImage } = await import('@napi-rs/canvas')
+  const avatar = createCanvas(128, 128)
+  const ctx = avatar.getContext('2d')
+  ctx.fillStyle = '#339966'
+  ctx.fillRect(0, 0, 128, 128)
   const channel = '999999999999999999',
     instance = 'test-instance',
     id = '555555555555555555'
   const path = '/channels/' + channel + '/messages'
   const writes = []
+  let allowImages = true
   let card,
     member = true
   t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === `https://cdn.discordapp.com/avatars/${id}/${'a'.repeat(32)}.png?size=128`)
+      return new Response(await avatar.encode('png'))
     const route = new URL(url).pathname.replace('/api/v10', '')
     let data
     if (route === '/oauth2/@me')
       data = {
         application: { id: process.env.CLIENT_ID },
-        user: { id, username: 'Driver' },
+        user: { id, username: 'Driver', avatar: 'a'.repeat(32) },
       }
     else if (route.endsWith('/activity-instances/' + instance))
       data = {
@@ -186,9 +197,20 @@ test('Discord posts only records to verified instance channel, patches on improv
       (route === path && options.method === 'POST') ||
       (route === path + '/' + card?.id && options.method === 'PATCH')
     ) {
+      const multipart = options.body instanceof FormData
+      if (multipart && !allowImages) return Response.json({}, { status: 403 })
+      if (multipart) {
+        const file = options.body.get('files[0]')
+        assert.equal(file.type, 'image/png')
+        const image = await loadImage(Buffer.from(await file.arrayBuffer()))
+        const sample = createCanvas(1, 1).getContext('2d')
+        sample.drawImage(image, -97, -150)
+        assert.deepEqual([...sample.getImageData(0, 0, 1, 1).data], [51, 153, 102, 255])
+        assert.equal(options.headers['Content-Type'], undefined)
+      }
       writes.push(options.method)
       data = card = {
-        ...JSON.parse(options.body),
+        ...JSON.parse(multipart ? options.body.get('payload_json') : options.body),
         id: '444444444444444444',
         author: { id: process.env.CLIENT_ID },
       }
@@ -220,16 +242,28 @@ test('Discord posts only records to verified instance channel, patches on improv
   await leave()
   assert.deepEqual(writes, ['POST'])
   assert.equal(card.components[0].components[0].style, 1)
-  assert.match(card.embeds[0].description, /<@555555555555555555>/)
-  assert.match(card.embeds[0].description, /PTS/)
-  assert.match(card.embeds[0].description, /Pedals/)
-  assert.match(card.embeds[0].description, /Top 10 · day/)
-  assert.equal(card.embeds[0].fields, undefined)
-  assert.doesNotMatch(card.embeds[0].description, /accuracy|Brake|Throttle|Crash/)
+  assert.equal(card.embeds.length, 2)
+  assert.match(card.embeds[0].author.name, /Driver/)
+  assert.equal(card.embeds[0].image.url, 'attachment://' + card.attachments[0].filename)
+  assert.match(card.attachments[0].description, /Reaction 285 ms/)
+  assert.match(card.embeds[1].title, /Top 10/)
+  assert.match(card.embeds[1].description, /<@555555555555555555> · 50 pts 🏁/)
+  assert.deepEqual(card.allowed_mentions.parse, [])
   assert.equal((await save(90)).queued, false)
   const high = await save(95)
+  // An old daily message can still be edited, including after a cold start.
+  card.embeds = [{
+    title: 'Pedal Rush · Control v2 · ' + day,
+    description: '👑 <@222222222222222222> · 200 pts 🏎️',
+  }]
+  allowImages = false
   await publish({ receipt: high.receipt, action: 'leave' }, send)
   assert.deepEqual(writes, ['POST', 'PATCH'])
+  assert.match(card.embeds[0].description, /75 PTS/)
+  assert.match(card.embeds[0].description, /Pedals/)
+  assert.match(card.embeds[1].description, /200 pts 🏁\n🥈 .*75 pts/)
+  assert.deepEqual(card.attachments, [])
+  allowImages = true
   const outstanding = await save(100)
   assert.ok(outstanding.queued)
   const now = Date.now()
@@ -240,6 +274,8 @@ test('Discord posts only records to verified instance channel, patches on improv
   Date.now.mock.mockImplementation(() => now + 200000)
   await recover()
   assert.deepEqual(writes, ['POST', 'PATCH', 'PATCH'])
+  assert.equal(card.attachments.length, 1)
+  assert.match(card.embeds[1].description, /200 pts 🏁\n🥈 .*100 pts/)
   await publish({ receipt: outstanding.receipt, action: 'leave' }, send)
   assert.equal(writes.length, 3)
   assert.equal((await save(100)).queued, false)

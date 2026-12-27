@@ -1,6 +1,7 @@
 import './style.css'
 import { soundtrack } from './soundtrack.js'
 import { runStats, timings } from './telemetry.js'
+import { devices, deviceLabel } from './input-icons.js'
 import { rules, version } from './balance.js'
 import { exercise, deviation } from './exercise.js'
 import { award, multiplier as boost, normalize } from './scoring.js'
@@ -141,11 +142,6 @@ addEventListener('online', queue.retry)
 const controlScores = () =>
   stats.map(([sum, n]) => (n ? Math.round(sum / n) : null))
 const formatScore = (n) => (n === null ? '—' : n + '%')
-const icons = {
-  Pedales: '🏎️ Pedals',
-  Mando: '🎮 Controller',
-  Táctil: '📱 Touch',
-}
 
 function enter(name) {
   phase = name
@@ -427,7 +423,7 @@ function showHelp() {
 }
 $('help').onclick = showHelp
 function rankRow(row, you) {
-  return `<li class="${you ? 'you' : ''}"><b>${row.rank}</b><span>${escapeHtml(row.name)}<span class="input">${escapeHtml(row.input)}</span></span><strong>${row.score}</strong></li>`
+  return `<li class="${you ? 'you' : ''}"><b>${row.rank}</b><span>${escapeHtml(row.name)}<span class="input">${row.input.split(' + ').map(deviceLabel).join(' + ')}</span></span><strong>${row.score}</strong></li>`
 }
 function paintRanking(data) {
   const note = $('rankNote'),
@@ -500,6 +496,7 @@ function rememberRun() {
     accuracy: Number((total / count).toFixed(1)),
     brake,
     gas,
+    reactionMs: timings(telemetry.pedals.flat()).reaction,
     inputs: [...usedInputs],
     marks: [...history],
     trace,
@@ -520,7 +517,7 @@ function results(record) {
 }
 function paintResults() {
   const record = lastRecord
-  const input = [...usedInputs].map((i) => icons[i]).join(' + ') || 'No input'
+  const input = [...usedInputs].map(i => deviceLabel(devices[i].name)).join(' + ') || 'No input'
   const accuracy = $('acc').textContent,
     marks = history
   const caption =

@@ -23,6 +23,8 @@ export function valid(r, now = Date.now()) {
     !Array.isArray(r.inputs) ||
     !r.inputs.length ||
     r.inputs.length > 3 ||
+    (r.reactionMs != null && (!Number.isInteger(r.reactionMs) ||
+      r.reactionMs < 1 || r.reactionMs > 4000)) ||
     !r.inputs.every((i) => ['Pedales', 'Mando', 'Táctil'].includes(i)) ||
     !Array.isArray(r.marks) ||
     r.marks.length !== Math.min(r.count, 44)

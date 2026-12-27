@@ -515,6 +515,16 @@ dialog .row {
   color: #9aabc4;
   font-size: 7px;
 }
+.device-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+}
+.device-label svg {
+  background: #10182a;
+  padding: 1px;
+}
 .board li.you {
   background: #ffe566;
   color: #111;

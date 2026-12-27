@@ -51,9 +51,9 @@ export async function botCanUseChannel(channel) {
 export function channelCard() {
   return {
     embeds: [{
-      title: 'Pedal Rush',
-      description: 'This channel is ready. Play, then leave the Activity to post the result. Use **Play now!**',
-      color: 0xc2ff39,
+      title: 'Pedal Rush · Daily challenge',
+      description: 'Match the line. Build a combo. Climb the **Top 10**.\n\nBeat your daily best and your driver card appears here when you leave the game.',
+      color: 0xffe566,
       footer: {text: channelMark}
     }],
     components: [playButton],

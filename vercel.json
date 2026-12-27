@@ -6,7 +6,7 @@
     { "src": "public/app.css", "use": "@vercel/static" },
     { "src": "public/app.js", "use": "@vercel/static" },
     { "src": "public/fonts/PressStart2P-Regular.ttf", "use": "@vercel/static" },
-    { "src": "discord-api.js", "use": "@vercel/node" }
+    { "src": "discord-api.js", "use": "@vercel/node", "config": { "includeFiles": "public/fonts/PressStart2P-Regular.ttf" } }
   ],
   "routes": [
     { "src": "^/music/Midnight(?:%20| )Overtaking(?:%20| )Lane[.]mp3$", "dest": "/public/music/Midnight Overtaking Lane.mp3" },
