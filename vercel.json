@@ -10,7 +10,7 @@
     { "src": "public/app.css", "use": "@vercel/static" },
     { "src": "public/app.js", "use": "@vercel/static" },
     { "src": "public/fonts/PressStart2P-Regular.ttf", "use": "@vercel/static" },
-    { "src": "discord-api.js", "use": "@vercel/node", "config": { "includeFiles": "public/fonts/PressStart2P-Regular.ttf" } }
+    { "src": "server/api.js", "use": "@vercel/node", "config": { "includeFiles": "public/fonts/PressStart2P-Regular.ttf" } }
   ],
   "routes": [
     { "src": "^/logo/pedal-rush[.]png$", "dest": "/public/logo/pedal-rush.png" },
@@ -23,10 +23,10 @@
     { "src": "^/app[.]css$", "dest": "/public/app.css" },
     { "src": "^/app[.]js$", "dest": "/public/app.js" },
     { "src": "^/fonts/PressStart2P-Regular[.]ttf$", "dest": "/public/fonts/PressStart2P-Regular.ttf" },
-    { "src": "^/admin/?$", "dest": "/discord-api.js?action=admin" },
-    { "src": "^/admin/login$", "dest": "/discord-api.js?action=admin-login" },
-    { "src": "^/admin/callback$", "dest": "/discord-api.js?action=admin-callback" },
-    { "src": "^/admin/logout$", "dest": "/discord-api.js?action=admin-logout" },
-    { "src": "^/(recover|config|login|score|interactions|launch-admin|ranking)$", "dest": "/discord-api.js?action=$1" }
+    { "src": "^/admin/?$", "dest": "/server/api.js?action=admin" },
+    { "src": "^/admin/login$", "dest": "/server/api.js?action=admin-login" },
+    { "src": "^/admin/callback$", "dest": "/server/api.js?action=admin-callback" },
+    { "src": "^/admin/logout$", "dest": "/server/api.js?action=admin-logout" },
+    { "src": "^/(recover|config|login|score|interactions|launch-admin|ranking)$", "dest": "/server/api.js?action=$1" }
   ]
 }

@@ -1,12 +1,12 @@
 <p align="center">
   <a href="https://github.com/Porx312/projectd-pedal-rush"><strong>GitHub</strong></a> ·
-  <a href="README.md">Player guide</a> ·
+  <a href="../README.md">Player guide</a> ·
   <a href="https://projectd-pedal-rush.vercel.app/">Play Pedal Rush</a>
 </p>
 
 <p align="center">
   <a href="https://discord.gg/949BwywY9C" title="Join our Discord server">
-    <img src="public/logo/pedal-rush.png" width="140" alt="Join the Pedal Rush Discord server">
+    <img src="../public/logo/pedal-rush.png" width="140" alt="Join the Pedal Rush Discord server">
   </a>
 </p>
 
@@ -33,9 +33,9 @@ npm test
 npm run build
 ```
 
-Import the repository into Vercel with the repository root as the project root. [vercel.json](vercel.json) routes static assets and sends API requests to [discord-api.js](discord-api.js). Commit the generated `public/app.js`, `public/app.css` and `public/index.html` together. Include the font, logo, music and legal pages.
+Import the repository into Vercel with the repository root as the project root. [vercel.json](../vercel.json) routes static assets and sends API requests to [server/api.js](../server/api.js). Commit the generated `public/app.js`, `public/app.css` and `public/index.html` together. Include the font, logo, music and legal pages.
 
-**Deploying a fork?** Replace the production origin in [discord-bot.js](discord-bot.js), [discord-admin-web.js](discord-admin-web.js) and [src/main.js](src/main.js) before building. Update the GitHub links and installation URL for your project. With a bot token configured, `/config` can register commands and update the Discord interactions endpoint. Use a separate Discord application for previews to avoid changing production settings.
+**Deploying a fork?** Replace the production origin in [server/discord/bot.js](../server/discord/bot.js), [server/discord/admin-web.js](../server/discord/admin-web.js) and [src/client/main.js](../src/client/main.js) before building. Update the GitHub links and installation URL for your project. With a bot token configured, `/config` can register commands and update the Discord interactions endpoint. Use a separate Discord application for previews to avoid changing production settings.
 
 ## 2. Configure server variables
 
@@ -65,7 +65,7 @@ Open the [Discord Developer Portal](https://discord.com/developers/applications)
 | Terms of Service URL | `https://projectd-pedal-rush.vercel.app/terms` |
 | Privacy Policy URL | `https://projectd-pedal-rush.vercel.app/privacy` |
 
-Check both language versions of [the terms](public/terms.html) and [the privacy policy](public/privacy.html) for the operator's name, country and public contact details before publishing them.
+Check both language versions of [the terms](../public/terms.html) and [the privacy policy](../public/privacy.html) for the operator's name, country and public contact details before publishing them.
 
 1. Enable Activities and configure the root mapping. Use the hostname without the protocol. Keep **Launch** available for server and user installations, guild channels, bot DMs and private channels.
 2. Enable **Guild Install** with `applications.commands` and `bot`. Enable **User Install** with `applications.commands`. Choose the Discord-provided install link.
@@ -103,4 +103,4 @@ For recovery without new visits, schedule a private `GET /recover` request every
 
 ## Local SQLite alternative
 
-`npm start` runs [server.js](server.js) on port 3000 by default. It uses `scores.sqlite` unless `DB_PATH` is set. The [Dockerfile](Dockerfile) runs the same server and stores the database under `/data`. Mount that directory to retain scores. The local server supports authenticated SQLite records but leaves shared rankings and Discord publishing to the Vercel backend.
+`npm start` runs [server/local.js](../server/local.js) on port 3000 by default. It uses `scores.sqlite` unless `DB_PATH` is set. The [Dockerfile](../Dockerfile) runs the same server and stores the database under `/data`. Mount that directory to retain scores. The local server supports authenticated SQLite records but leaves shared rankings and Discord publishing to the Vercel backend.

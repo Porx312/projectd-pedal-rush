@@ -1,11 +1,11 @@
 ﻿import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { dailyClock, localRecords, submissions } from '../src/records.js'
-import { dailyLevels } from '../src/challenge.js'
-import { award } from '../src/scoring.js'
-import { version } from '../src/balance.js'
-import { valid, utcDay, recordKey } from '../src/report.js'
+import { dailyClock, localRecords, submissions } from '../src/client/records.js'
+import { dailyLevels } from '../src/game/challenge.js'
+import { award } from '../src/game/scoring.js'
+import { version } from '../src/game/balance.js'
+import { valid, utcDay, recordKey } from '../src/game/report.js'
 
 // Tests must never touch a developer's real Redis database.
 delete process.env.UPSTASH_REDIS_REST_URL
@@ -40,7 +40,7 @@ function report(accuracy = 100) {
   }
 }
 test('daily ranking keeps one best score per player', async () => {
-  const { dailyStore } = await import('../daily-store.js')
+  const { dailyStore } = await import('../server/daily-store.js')
   const board = dailyStore(null)
   const day = utcDay()
   const save = (id, score, username, avatar) =>
@@ -134,7 +134,7 @@ test('save immediately, retry network failure and send receipt only at exit', as
   })
 })
 test('server retains only best and recovers pending records exactly once', async () => {
-  const { dailyStore } = await import('../daily-store.js')
+  const { dailyStore } = await import('../server/daily-store.js')
   const s = dailyStore()
   const entry = {
     id: 'a',
@@ -162,7 +162,7 @@ test('server retains only best and recovers pending records exactly once', async
 test('Discord posts only records to verified instance channel, patches on improvement, keeps blue button', async (t) => {
   process.env.CLIENT_ID = '123456789012345678'
   process.env.DISCORD_BOT_TOKEN = 'fake'
-  const { publish, recover } = await import('../discord-results.js')
+  const { publish, recover } = await import('../server/discord/results.js')
   const { createCanvas, loadImage } = await import('@napi-rs/canvas')
   const avatar = createCanvas(128, 128)
   const ctx = avatar.getContext('2d')

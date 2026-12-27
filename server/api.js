@@ -1,13 +1,13 @@
-import { interactions } from './discord-interactions.js'
-import { publish, recover } from './discord-results.js'
-import { launchAdmin } from './discord-admin.js'
-import { adminWeb } from './discord-admin-web.js'
-import { inspectApp, publicApp } from './discord-setup.js'
-import { ensureBotSetup } from './discord-bot.js'
+import { interactions } from './discord/interactions.js'
+import { publish, recover } from './discord/results.js'
+import { launchAdmin } from './discord/admin.js'
+import { adminWeb } from './discord/admin-web.js'
+import { inspectApp, publicApp } from './discord/setup.js'
+import { ensureBotSetup } from './discord/bot.js'
 import { randomUUID } from 'node:crypto'
 
 import { persistent, redis, store, rankingError } from './daily-store.js'
-import { recordKey, utcDay } from './src/report.js'
+import { recordKey, utcDay } from '../src/game/report.js'
 const { CLIENT_ID, CLIENT_SECRET } = process.env
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store')

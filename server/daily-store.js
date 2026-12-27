@@ -1,5 +1,5 @@
-﻿import { recordKey } from './src/report.js'
-import { version } from './src/balance.js'
+﻿import { recordKey } from '../src/game/report.js'
+import { version } from '../src/game/balance.js'
 import { randomUUID } from 'node:crypto'
 function setting(value) {
   return (value || '').trim().replace(/^(['"])(.*)\1$/, '$2').trim()

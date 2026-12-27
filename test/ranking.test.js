@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 // Use a fake REST endpoint, never a developer's Redis instance.
 process.env.UPSTASH_REDIS_REST_URL = ' "https://redis.example.invalid" '
 process.env.UPSTASH_REDIS_REST_TOKEN = " 'fake-token' "
-const { default: handler } = await import('../discord-api.js')
+const { default: handler } = await import('../server/api.js')
 
 async function ranking() {
   const res = {

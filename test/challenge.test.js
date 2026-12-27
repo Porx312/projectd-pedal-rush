@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dailyLevels, pressure, peak, target } from '../src/challenge.js'
-import { difficulty, rules } from '../src/balance.js'
-import { exercise } from '../src/exercise.js'
-import { award, normalize } from '../src/scoring.js'
+import { dailyLevels, pressure, peak, target } from '../src/game/challenge.js'
+import { difficulty, rules } from '../src/game/balance.js'
+import { exercise } from '../src/game/exercise.js'
+import { award, normalize } from '../src/game/scoring.js'
 
 const sequence = (day, n) => Array.from({ length: n }, dailyLevels(day))
 test('daily retries reproduce levels independently of the played tasks', () => {

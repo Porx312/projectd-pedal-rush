@@ -2,7 +2,7 @@
   <a href="https://github.com/Porx312/projectd-pedal-rush"><strong>GitHub</strong></a> ·
   <a href="https://projectd-pedal-rush.vercel.app/">Play in browser</a> ·
   <a href="https://discord.com/oauth2/authorize?client_id=1586153920315658283">Add to Discord</a> ·
-  <a href="VERCEL.md">Deployment guide</a>
+  <a href="docs/VERCEL.md">Deployment guide</a>
 </p>
 
 <p align="center">
@@ -66,8 +66,8 @@ The bot keeps a separate **channel Top 10**. When you set a new personal best in
 <details>
   <summary>Preview the leaderboard and Discord results with sample data</summary>
   <p>
-    <img src="top10-preview.png" width="255" alt="Mobile leaderboard showing player avatars, controls and scores">
-    <img src="discord-message-preview.png" width="345" alt="Example Discord driver card and channel standings">
+    <img src="docs/images/top10-preview.png" width="255" alt="Mobile leaderboard showing player avatars, controls and scores">
+    <img src="docs/images/discord-message-preview.png" width="345" alt="Example Discord driver card and channel standings">
   </p>
 </details>
 
@@ -94,20 +94,24 @@ Open [localhost:3000](http://localhost:3000). On a desktop, connect a controller
 
 After editing the client, rebuild and restart the server to reload the assets it holds in memory. Include the generated `public/app.js`, `public/app.css` and `public/index.html` together in deployments.
 
-## Code map
+## Project structure
+
+The browser runs from [src/client](src/client). Shared rules live in [src/game](src/game) and artwork in [src/graphics](src/graphics). The [server](server) directory contains both backends and the [Discord integration](server/discord).
+
+Build scripts live in [scripts](scripts), automated tests in [test](test) and screenshots in [docs/images](docs/images). The game serves music from [public/music](public/music). Archived tracks live in [assets/audio](assets/audio).
 
 | Area | Files |
 | --- | --- |
-| Game loop, UI and controls | [main.js](src/main.js), [controls.js](src/controls.js), [style.css](src/style.css) |
-| Daily sequence and difficulty | [challenge.js](src/challenge.js), [balance.js](src/balance.js) |
-| Pressure sampling, grades and feedback | [exercise.js](src/exercise.js), [scoring.js](src/scoring.js), [telemetry.js](src/telemetry.js) |
-| Road, scenery and audio | [stage.js](src/stage.js), [scenery.js](src/scenery.js), [soundtrack.js](src/soundtrack.js) |
-| Records and validation | [records.js](src/records.js), [report.js](src/report.js), [daily-store.js](daily-store.js) |
-| Local server and production API | [server.js](server.js), [discord-api.js](discord-api.js), [vercel.json](vercel.json) |
-| Discord commands and result cards | [discord-interactions.js](discord-interactions.js), [discord-results.js](discord-results.js), [discord-card.js](discord-card.js) |
+| Game loop, UI and controls | [main.js](src/client/main.js), [controls.js](src/client/controls.js), [style.css](src/client/style.css) |
+| Daily sequence and difficulty | [challenge.js](src/game/challenge.js), [balance.js](src/game/balance.js) |
+| Pressure sampling, grades and feedback | [exercise.js](src/game/exercise.js), [scoring.js](src/game/scoring.js), [telemetry.js](src/game/telemetry.js) |
+| Road, scenery and audio | [stage.js](src/client/stage.js), [scenery.js](src/graphics/scenery.js), [soundtrack.js](src/client/soundtrack.js) |
+| Records and validation | [records.js](src/client/records.js), [report.js](src/game/report.js), [server/daily-store.js](server/daily-store.js) |
+| Local server and production API | [server/local.js](server/local.js), [server/api.js](server/api.js), [vercel.json](vercel.json) |
+| Discord commands and result cards | [server/discord/interactions.js](server/discord/interactions.js), [server/discord/results.js](server/discord/results.js), [server/discord/card.js](server/discord/card.js) |
 
-The scoring engine resamples inputs at 120 Hz. The server replays reported grades against the daily sequence to check points, combos and outcomes. It cannot verify the physical source of each input. When changing rules in a way that makes scores incompatible, update the version in [balance.js](src/balance.js).
+The scoring engine resamples inputs at 120 Hz. The server replays reported grades against the daily sequence to check points, combos and outcomes. It cannot verify the physical source of each input. When changing rules in a way that makes scores incompatible, update the version in [balance.js](src/game/balance.js).
 
-For hosting, Discord permissions, Redis and troubleshooting, see the [deployment guide](VERCEL.md).
+For hosting, Discord permissions, Redis and troubleshooting, see the [deployment guide](docs/VERCEL.md).
 
 [Privacy Policy](https://projectd-pedal-rush.vercel.app/privacy#en) · [Terms of Use](https://projectd-pedal-rush.vercel.app/terms#en) · [Report an issue](https://github.com/Porx312/projectd-pedal-rush/issues)

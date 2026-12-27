@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { exercise } from '../src/exercise.js'
-import { runStats, timings } from '../src/telemetry.js'
-import { rules } from '../src/balance.js'
+import { exercise } from '../src/game/exercise.js'
+import { runStats, timings } from '../src/game/telemetry.js'
+import { rules } from '../src/game/balance.js'
 
 const hit = {
   kind: 'HIT', lane: 0, start: 0.5, finish: 0.5, margin: 0.1,

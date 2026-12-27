@@ -1,5 +1,5 @@
 import {randomBytes, createHash, createCipheriv, createDecipheriv, timingSafeEqual} from 'node:crypto'
-import {launchAdmin} from './discord-admin.js'
+import {launchAdmin} from './admin.js'
 
 const {CLIENT_ID, CLIENT_SECRET} = process.env
 const origin='https://projectd-pedal-rush.vercel.app'

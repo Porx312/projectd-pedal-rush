@@ -4,9 +4,9 @@
   "scripts": {
     "test": "node --test",
     "lint": "node scripts/check-syntax.js",
-    "build": "esbuild src/main.js --bundle --minify --outfile=public/app.js --external:/fonts/*",
-    "start": "nodemon server.js",
-    "postbuild": "node version-client.js"
+    "build": "esbuild src/client/main.js --bundle --minify --outfile=public/app.js --external:/fonts/*",
+    "start": "nodemon server/local.js",
+    "postbuild": "node scripts/version-client.js"
   },
   "dependencies": {
     "@discord/embedded-app-sdk": "^2.5.0",

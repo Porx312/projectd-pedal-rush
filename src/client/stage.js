@@ -1,6 +1,6 @@
-import { rules } from './balance.js'
-import { clamp } from './challenge.js'
-import { paintScenery, roadsidePine } from './scenery.js'
+import { rules } from '../game/balance.js'
+import { clamp } from '../game/challenge.js'
+import { paintScenery, roadsidePine } from '../graphics/scenery.js'
 
 const backdrop = document.createElement('canvas')
 const pine = roadsidePine()

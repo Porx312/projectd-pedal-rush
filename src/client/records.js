@@ -1,4 +1,4 @@
-﻿import { version } from './balance.js'
+﻿import { version } from '../game/balance.js'
 export function dailyClock(now = Date.now) {
   let offset = 0
   return {

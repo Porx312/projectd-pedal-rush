@@ -1,7 +1,7 @@
 import {createPublicKey, verify} from 'node:crypto'
-import {bot, channelCard, ensureBotSetup} from './discord-bot.js'
+import {bot, channelCard, ensureBotSetup} from './bot.js'
 const {CLIENT_ID: id, DISCORD_BOT_TOKEN: token} = process.env
-export {playButton, ensureBotSetup} from './discord-bot.js'
+export {playButton, ensureBotSetup} from './bot.js'
 let key
 async function app() {
   const current = await bot('/applications/@me')

@@ -1,4 +1,4 @@
-import {valid,recordKey,utcDay} from './src/report.js'
+import {valid,recordKey,utcDay} from '../src/game/report.js'
 import http from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'

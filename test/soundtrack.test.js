@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as flush } from 'node:timers/promises'
-import { soundtrack } from '../src/soundtrack.js'
+import { soundtrack } from '../src/client/soundtrack.js'
 
 function audioContext() {
   const starts = []

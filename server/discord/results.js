@@ -1,9 +1,9 @@
 // Server only. Results post only in a guild channel enabled with /pedalrush.
-import { botCanUseChannel, channelEnabled, playButton } from './discord-bot.js'
+import { botCanUseChannel, channelEnabled, playButton } from './bot.js'
 import { createHash } from 'node:crypto'
-import { store } from './daily-store.js'
-import { valid } from './src/report.js'
-import { devices } from './src/input-icons.js'
+import { store } from '../daily-store.js'
+import { valid } from '../../src/game/report.js'
+import { devices } from '../../src/graphics/input-icons.js'
 export { valid }
 const { CLIENT_ID, DISCORD_BOT_TOKEN } = process.env
 async function request(path, method = 'GET', body, bearer) {
@@ -251,7 +251,7 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
       : request(path, 'POST', body)
     let written
     // Keep text results available on hosts without the native renderer.
-    const image = await import('./discord-card.js')
+    const image = await import('./card.js')
       .then(({ renderCard }) => renderCard(r, avatarUrl, username))
       .catch(() => null)
     if (image) {

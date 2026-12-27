@@ -1,9 +1,9 @@
 import { createCanvas, GlobalFonts, loadImage, Path2D } from '@napi-rs/canvas'
 import { readFileSync } from 'node:fs'
-import { paintScenery, coupe } from './src/scenery.js'
-import { devices } from './src/input-icons.js'
+import { paintScenery, coupe } from '../../src/graphics/scenery.js'
+import { devices } from '../../src/graphics/input-icons.js'
 
-const font = readFileSync(new URL('./public/fonts/PressStart2P-Regular.ttf', import.meta.url))
+const font = readFileSync(new URL('../../public/fonts/PressStart2P-Regular.ttf', import.meta.url))
 GlobalFonts.register(font, 'Rush')
 
 export async function renderCard(report, avatarUrl, username = '') {

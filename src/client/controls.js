@@ -1,5 +1,5 @@
 ﻿import { geometry, hitsPedal } from './stage.js'
-import { clamp } from './challenge.js'
+import { clamp } from '../game/challenge.js'
 
 export function bindControls(canvas, blocked) {
   const touch = new Map()

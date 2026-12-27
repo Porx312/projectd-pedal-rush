@@ -1,5 +1,5 @@
 // One-time launch setting. No anonymous or guild-administrator access.
-import {commandReady, inspectApp, installPatch, launchInstall, publicApp, setupState} from './discord-setup.js'
+import {commandReady, inspectApp, installPatch, launchInstall, publicApp, setupState} from './setup.js'
 
 const {CLIENT_ID, DISCORD_BOT_TOKEN} = process.env
 const endpoint = 'https://projectd-pedal-rush.vercel.app/interactions'
