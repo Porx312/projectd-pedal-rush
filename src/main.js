@@ -1,5 +1,6 @@
 import './style.css'
 import { soundtrack } from './soundtrack.js'
+import { runStats, timings } from './telemetry.js'
 import { rules, version } from './balance.js'
 import { exercise, deviation } from './exercise.js'
 import { award, multiplier as boost, normalize } from './scoring.js'
@@ -95,6 +96,8 @@ let day,
   trace,
   lives,
   history,
+  telemetry,
+  missCause,
   points,
   combo,
   maxCombo,
@@ -163,6 +166,7 @@ function reset() {
   usedInputs.clear()
   lives = rules.lives
   history = []
+  telemetry = runStats()
   stats = [
     [0, 0],
     [0, 0],
@@ -175,6 +179,7 @@ function reset() {
 function judge(score) {
   const result = award(score, combo)
   const { grade, miss } = result
+  missCause = telemetry.record(task, engine, miss, values)
   trace.push(Math.round(score * 10))
   count++
   judges[grade]++
@@ -411,6 +416,8 @@ function showHelp() {
         <dt>BUILD</dt><dd>Add throttle as the line rises.</dd>
         <dt>SWITCH</dt><dd>Brake, ease off completely, then add throttle.</dd>
       </dl>
+      <h3>REACTION TIME</h3>
+      <p>The timer stops when you first press the correct pedal. For BUILD it starts when the line rises. For SWITCH it measures braking.</p>
       <h3>SCORE &amp; LIVES</h3>
       <p>Accuracy earns points. Every ${rules.comboStep} hits in a row raise your multiplier up to ×${rules.maxMultiplier}. A miss resets your combo and costs one of your ${rules.lives} lives.</p>
     </section>
@@ -517,29 +524,33 @@ function paintResults() {
   const accuracy = $('acc').textContent,
     marks = history
   const caption =
-    'Level ' + count + ' · 3 crashes' + (count > 44 ? ' · last 44 targets' : '')
+    rules.lives + ' crashes' + (count > 44 ? ' · last 44 targets' : '')
   const [brake, gas] = controlScores()
-  const detail =
-    'Brake ' +
-    formatScore(brake) +
-    ' · Throttle ' +
-    formatScore(gas) +
-    ' · ' +
-    judges.PERFECT +
-    ' Perfect · ' +
-    judges.GREAT +
-    ' Great · ' +
-    judges.GOOD +
-    ' Good · ' +
-    judges.OK +
-    ' OK'
-  show(`<small class="hot">${record ? 'New record' : 'Results'}</small>
+  const ms = n => n === null ? '—' : n + ' ms'
+  const overall = timings(telemetry.pedals.flat())
+  const [left, right] = telemetry.pedals.map(timings)
+  const { cause, count: misses, tip } = telemetry.summary()
+  show(`<small class="hot">${record ? 'New record' : 'Results'} · Level ${count}</small>
  <h2>${points} PTS</h2>
- <p style="margin:10px 0">Accuracy ${accuracy} · Best combo ×${maxCombo}</p>
- <div id="timing" style="font-size:13px;margin:6px 0 10px">${detail}</div>
+ <div class="run-overview">
+   <div><small>Accuracy</small>${accuracy}</div>
+   <div><small>Best combo</small>×${maxCombo}</div>
+   <div><small>Avg reaction</small>${ms(overall.reaction)}</div>
+ </div>
+ <table class="run-times">
+   <thead><tr><th>Pedal control</th><th>Brake</th><th>Throttle</th></tr></thead>
+   <tbody>
+     <tr><th>Accuracy</th><td>${formatScore(brake)}</td><td>${formatScore(gas)}</td></tr>
+     <tr><th>Avg reaction</th><td>${ms(left.reaction)}</td><td>${ms(right.reaction)}</td></tr>
+     <tr><th>Best clean start</th><td>${ms(left.best)}</td><td>${ms(right.best)}</td></tr>
+     <tr><th>Avg time to band</th><td>${ms(left.band)}</td><td>${ms(right.band)}</td></tr>
+   </tbody>
+ </table>
+ <p class="run-note">Timed starts · ${overall.samples} of ${count}. Reaction ends at first press. Time to band includes the press and excludes BUILD.</p>
+ <div class="run-tip"><b>${cause} ×${misses}</b>${tip}</div>
+ <p class="run-note">${judges.PERFECT} Perfect · ${judges.GREAT} Great · ${judges.GOOD} Good · ${judges.OK} OK</p>
  <div class="hot" id="inputResult">Input · ${input}</div>
-
- <p>${caption}</p><div style="display:grid;grid-template-columns:repeat(11,1fr);gap:4px">${marks.map((r) => '<div style="height:16px;border-radius:3px;background:' + ['#ff4135', '#42aeff', '#414754'][r] + '"></div>').join('')}</div>
+ <p>${caption} · Last miss · ${missCause}</p><div style="display:grid;grid-template-columns:repeat(11,1fr);gap:4px">${marks.map((r) => '<div style="height:16px;border-radius:3px;background:' + ['#ff4135', '#42aeff', '#414754'][r] + '"></div>').join('')}</div>
  <p>🟥 Brake · 🟦 Throttle · ◼ Crash</p>
  <p id="sync" style="font-size:13px;margin:12px 0 0"></p>
  <div class="row"><button class="full primary" id="again">Play again</button><button class="full" id="end">Back</button></div>
@@ -553,8 +564,8 @@ function paintResults() {
 function show(html) {
   clearControls()
   dlg.innerHTML = html
-  dlg.scrollTop = 0
   if (!dlg.open) dlg.showModal()
+  dlg.scrollTop = 0
 }
 dlg.onclose = () => {
   cal = null
@@ -693,7 +704,10 @@ function draw() {
     value,
     inside: deviation(task, phase, elapsed, values).inside,
     out: engine.out,
-    lastAccuracy: trace.at(-1) / 10,
+    reactionMs: engine.reactionMs,
+    missCause,
+    otherPedal: values[1 - lane] > task.margin,
+    tooHigh: values[lane] > value,
     values: values.map(displayPressure),
     lives,
     roadTravel,

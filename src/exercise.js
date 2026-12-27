@@ -26,7 +26,12 @@ export function deviation(task, phase, t, values) {
 // Resample the incoming analog trace at a fixed cadence, including between frames.
 export function exercise(task, initial = [0, 0]) {
   const metrics = measurement(task)
-  const state = { phase: 'aim', elapsed: 0, out: 0, score: null }
+  const state = {
+    phase: 'aim', elapsed: 0, out: 0, score: null,
+    bandMs: null, released: false,
+    get reactionMs() { return metrics.reactionMs },
+    get overshoot() { return metrics.overshoot },
+  }
   let lock = 0,
     carry = 0,
     previous = [...initial],
@@ -39,7 +44,10 @@ export function exercise(task, initial = [0, 0]) {
     state.elapsed += rules.tick
     const { phase, elapsed: t } = state
     if (phase === 'lift') {
-      if (Math.max(...values) <= rules.neutral) state.score = metrics.score()
+      if (Math.max(...values) <= rules.neutral) {
+        state.released = true
+        state.score = metrics.score()
+      }
       else if (t + 1e-9 >= task.liftTime) state.score = 0
       return
     }
@@ -47,6 +55,8 @@ export function exercise(task, initial = [0, 0]) {
     if (phase === 'aim') {
       if (Math.max(...values) <= rules.neutral) armed = true
       if (armed) metrics.aim(t, values, diff)
+      if (inside && metrics.reactionMs !== null && state.bandMs === null)
+        state.bandMs = Math.round(t * 1000)
       lock = inside && armed ? lock + rules.tick : 0
       const acquired = lock + 1e-9 >= rules.lock
       const deadline = t + 1e-9 >= task.time

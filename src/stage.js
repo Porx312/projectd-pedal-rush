@@ -165,14 +165,27 @@ export function render(canvas, state) {
             : 'TRAIL'
           : task.kind
 
-  let banner = ''
+  const reaction = state.reactionMs == null ? '' : state.reactionMs + ' ms'
+  let banner = '', detail = ''
+  const crash = phase === 'feedback' && feedback === 'CRASH'
   let bannerColor = '#ffe566'
   if (mode === 'pause') banner = 'PAUSED'
   else if (running && phase === 'ready')
     banner = 'GET READY  ' + Math.ceil(rules.ready - elapsed)
   else if (running && phase === 'feedback') {
-    banner = feedback === 'CRASH' ? 'CRASH  -1 LIFE' : feedback
-    bannerColor = feedback === 'CRASH' ? '#ff5a4a' : '#9dff7a'
+    banner = crash ? state.missCause : feedback
+    detail = crash ? '-1 LIFE · ' + lives + ' LEFT' : reaction
+    bannerColor = crash ? '#ff7466' : '#9dff7a'
+  } else if (running && phase === 'lift') {
+    banner = 'RELEASE BOTH'
+    detail = reaction
+  } else if (active && task.kind === 'BUILD' && phase === 'aim') {
+    banner = 'WAIT · BUILD ' + pct(task.finish)
+    bannerColor = '#86dcff'
+  } else if (active && reaction) {
+    banner = 'REACTION'
+    detail = reaction
+    bannerColor = '#9deaff'
   }
   if (running && phase === 'feedback' && feedback === 'CRASH') {
     ctx.fillStyle = '#ff2a2a44'
@@ -313,20 +326,27 @@ export function render(canvas, state) {
       phase === 'lift' || (phase === 'aim' && task.kind === 'BUILD')
         ? rules.neutral
         : task.margin
-    const band = inside ? '#9dff7a' : state.out ? '#ffbf57' : '#ffe566'
+    const correcting = phase === 'track' && state.out > 0
+    const wrongPedal = active && !inside && state.otherPedal
+    const warning = correcting || wrongPedal
+    const band = inside ? '#9dff7a' : warning ? '#ffbf57' : '#ffe566'
     ctx.beginPath()
     for (const [x, y] of strip(clamp(p - tolerance), clamp(p + tolerance)))
       ctx.lineTo(x, y)
     ctx.closePath()
     ctx.fillStyle = band + '55'
     ctx.fill()
-    if (phase === 'aim' && p > 0.18) {
+    const hudBottom = w < 640 && !l
+      ? document.querySelector('.daily').getBoundingClientRect().bottom
+      : headerBottom
+    const clearY = Math.max(hudBottom, headerBottom + 12 + 54 * scale)
+    if (phase === 'aim' && p > 0.18 && yAt(p) > clearY + 48 * scale) {
       const fall = p * clamp(elapsed / task.time)
       const noteH = Math.min(range * 0.14, 44 * scale)
       const noteW = Math.max(48, Math.min(laneW(fall) - 8, 128 * scale))
       plate(
         laneX(fall),
-        Math.max(headerBottom + noteH / 2, yAt(fall) - noteH / 2),
+        Math.max(clearY + noteH / 2, yAt(fall) - noteH / 2),
         noteW,
         noteH,
         '#142033',
@@ -335,7 +355,7 @@ export function render(canvas, state) {
       text(
         action,
         laneX(fall),
-        Math.max(headerBottom + noteH / 2, yAt(fall) - noteH / 2),
+        Math.max(clearY + noteH / 2, yAt(fall) - noteH / 2),
         9,
         band,
       )
@@ -346,52 +366,40 @@ export function render(canvas, state) {
     ctx.moveTo(...point(p, 0))
     ctx.lineTo(...point(p, 1))
     ctx.stroke()
+    let prompt = action
+    if (wrongPedal) prompt = l ? 'OFF BRAKE' : 'OFF GAS'
+    else if (correcting) prompt = state.tooHigh ? 'EASE OFF' : 'PRESS'
     const boxW = Math.min(
-      Math.max(72, laneW(p) - 14),
-      Math.max(96 * scale, action.length * 12 * scale),
+      Math.max(86, laneW(p) - 14),
+      Math.max(96 * scale, prompt.length * 12 * scale),
     )
     const boxH = 38 * scale
     const boxY = Math.max(
-      headerBottom + boxH / 2 + 4,
+      clearY + boxH / 2 + 4,
       Math.min(base - boxH / 2, yAt(p) + (p < 0.7 ? boxH * 0.7 : -boxH * 0.7)),
     )
     plate(laneX(p), boxY, boxW, boxH, '#10182a', band)
-    text(action, laneX(p), boxY - 6 * scale, 9, band)
+    text(prompt, laneX(p), boxY - 6 * scale, 9, band)
+    if (correcting) {
+      ctx.fillStyle = '#080f1c'
+      ctx.fillRect(laneX(p) - boxW / 2 - 2, boxY + boxH / 2, boxW + 4, 8)
+      ctx.fillStyle = '#ffbf57'
+      ctx.fillRect(laneX(p) - boxW / 2, boxY + boxH / 2 + 2,
+        boxW * clamp(1 - state.out / rules.correction), 4)
+    }
     text(pct(value), laneX(p), boxY + 9 * scale, 8, '#fff')
   }
   if (banner) {
-    const crash = phase === 'feedback' && feedback === 'CRASH'
-    plate(
-      0,
-      headerBottom + 36 * scale,
-      Math.min(Math.max(half * 1.2, 260), w * 0.84),
-      crash ? 64 * scale : 36 * scale,
-      '#10182a',
-      bannerColor,
-    )
-    text(
-      banner,
-      0,
-      headerBottom + (crash ? 24 : 36) * scale,
-      crash ? 14 : 11,
-      bannerColor,
-    )
-    if (crash)
-      text(
-        state.lastAccuracy.toFixed(1) + '% · ' + lives + ' LEFT',
-        0,
-        headerBottom + 48 * scale,
-        10,
-        '#fff',
-      )
-  }
-  if (running && phase === 'lift') {
-    plate(0, headerBottom + 36 * scale, 164 * scale, 32 * scale, '#10182a', '#ffe566')
-    text('RELEASE BOTH', 0, headerBottom + 36 * scale, 10, '#ffe566')
-  }
-  if (active && task.kind === 'BUILD' && phase === 'aim') {
-    plate(0, headerBottom + 36 * scale, 178 * scale, 32 * scale, '#10182a', '#42aeff')
-    text('BUILD TO ' + pct(task.finish), 0, headerBottom + 36 * scale, 10, '#fff')
+    // Leave the left-hand HUD clear on narrow screens.
+    const narrow = w < 640
+    const x = narrow ? w * 0.21 : 0
+    const boxW = Math.min(narrow ? w * 0.43 : 244, (detail ? 200 : 190) * scale)
+    const boxH = (detail ? 54 : 34) * scale
+    const y = headerBottom + boxH / 2 + 8
+    plate(x, y, boxW, boxH, crash ? '#401927' : '#10182a', bannerColor)
+    text(banner, x, y - (detail ? 10 * scale : 0),
+      Math.min(10, (boxW - 8) / (banner.length * scale)), bannerColor)
+    if (detail) text(detail, x, y + 10 * scale, crash ? 9 : 12, '#fff')
   }
   if (active && task.kind === 'SWITCH' && lane === 0) {
     const x = edge(0.6) * 0.5

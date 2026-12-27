@@ -38,6 +38,12 @@ export function measurement(task) {
     crossing = 0,
     overlap = 0
   return {
+    get reactionMs() {
+      return reaction === undefined ? null : Math.round(reaction * 1000)
+    },
+    get overshoot() {
+      return peak
+    },
     aim(t, values, diff) {
       const input = values[task.lane]
       if (kind !== 'BUILD') {
@@ -51,6 +57,9 @@ export function measurement(task) {
       initial = acquisition.reduce((sum, v) => sum + v, 0) / acquisition.length
     },
     track(t, values, lane, goal, diff) {
+      // BUILD starts with a mandatory wait. Its first cue is the rising line.
+      if (kind === 'BUILD' && reaction === undefined && values[lane] > rules.neutral)
+        reaction = t
       const residual = (values[lane] - goal) / margin
       signed += residual
       squared += residual * residual
