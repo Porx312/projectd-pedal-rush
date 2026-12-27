@@ -112,6 +112,13 @@ test('curves work both ways, clamped outside the interval', () => {
     assert.equal(pressure(0.5, 0, name, -1), 0.5)
   }
 })
+test('TRAIL targets ease into zero instead of accelerating at the end', () => {
+  const task = { kind: 'TRAIL', lane: 0, start: 100, finish: 0, curve: 'EASE_OUT', duration: 2 }
+  const at = time => target(task, 'track', time)[1]
+  const earlyDrop = at(0.5) - at(1)
+  const lateDrop = at(1.5) - at(2)
+  assert.ok(lateDrop < earlyDrop)
+})
 const basic = {
   lane: 0,
   start: 0.6,

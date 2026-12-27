@@ -134,7 +134,9 @@ export function dailyLevels(day) {
                   : rules.advancedMin,
           )
     const finish = build ? pressureFor(1, rules.throttleMin) : trail ? 0 : start
-    const curve = trail || build ? shape() : 'LINEAR'
+    const shapeCurve = trail || build ? shape() : 'LINEAR'
+    // Ease-out removes the sharp acceleration at the end of a brake trail.
+    const curve = trail && shapeCurve === 'EASE_IN' ? 'EASE_OUT' : shapeCurve
     const exitCurve = corner ? shape() : curve
     const turn = corner ? seconds(start, curve) : 0
     const duration = corner
