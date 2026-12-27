@@ -236,6 +236,7 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
         (r.reactionMs ? ` · Reaction ${r.reactionMs} ms` : ''),
     ].join('\n')
     const payload = {
+      components: [playButton],
       allowed_mentions: { parse: [] },
       attachments: [],
     }
@@ -262,7 +263,11 @@ async function writeCard({ id, username, avatar, channel, report: r }) {
       if (avatarUrl) driver.thumbnail = { url: avatarUrl }
       written = await sendDriver({ ...payload, embeds: [{ ...driver, description }] })
     }
-    const boardPayload = { allowed_mentions: { parse: [] }, embeds: [board] }
+    const boardPayload = {
+      components: [playButton],
+      allowed_mentions: { parse: [] },
+      embeds: [board],
+    }
     const sendBoard = body => prior
       ? request(path + '/' + prior.id, 'PATCH', body)
       : request(path, 'POST', body)
